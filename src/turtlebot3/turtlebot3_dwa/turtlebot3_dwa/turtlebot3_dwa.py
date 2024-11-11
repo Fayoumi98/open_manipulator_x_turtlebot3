@@ -16,6 +16,7 @@ from geometry_msgs.msg import Point
 from geometry_msgs.msg import Twist
 from builtin_interfaces.msg import Duration
 from std_msgs.msg import ColorRGBA
+from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 
 
  
@@ -26,12 +27,18 @@ class turtlebot3_dwa(Node):
         # Initialize the ROS node
         super().__init__('turtlebot3_dwa')
 
+        qos_profile = QoSProfile(
+            reliability=ReliabilityPolicy.BEST_EFFORT,
+            history=HistoryPolicy.KEEP_LAST,
+            depth=10  # Use an appropriate depth based on your needs
+        )
+        
         # Subscription to receive the goal pose (turtlebot3/goal_pose topic)
         self.subscription = self.create_subscription(
             PoseStamped,
             'turtlebot3/goal_pose',
-            self.DynamicWindowApproach,
-            10  # Queue size for subscriber
+            self.goal_pose_callback,
+            10
         )
 
         # Subscription to receive laser scan data
@@ -39,7 +46,7 @@ class turtlebot3_dwa(Node):
             LaserScan,
             '/scan',
             self.scan_callback,
-            10
+            qos_profile
         )
 
         # Subscription to receive odometry data
@@ -50,6 +57,7 @@ class turtlebot3_dwa(Node):
             10
         )
 
+        
         self.trajectory_marker_publisher = self.create_publisher(MarkerArray, '/trajectory_markers', 10)
 
 
@@ -71,26 +79,101 @@ class turtlebot3_dwa(Node):
 
 
         # Radius of obstacles for clustering
-        self.obstacle_radius = 0.2
+        self.obstacle_radius = 0.3
 
         # Pose initialization: [x(m), y(m), yaw (deg), velocity (m/s), angular velocity (rad/s)]
         self.pose = []
 
         # Goal Pose [x(m), y(m)] (used in the DWA planner)
-        self.goal_pose = [3, -3]
+        self.goal_pose = [0, 0]
 
         # Kinematic parameters of the robot 
         # (linear velocity, angular velocity, linear acceleration, angular acceleration , linear velocity increments, angular velocity increments)
-        self.kinematics = [0.22, 2.84, 0.5, 3.2, 0.01, 0.1]
+        self.kinematics = [0.1, 1.84, 0.5, 3.2, 0.01, 0.1]
 
         # Evaluation Parameters for DWA
         # [heading weight, distance weight, velocity weight, prediction time]
-        self.eval_params = [0.2, 0.3, 0.1, 1.0]
+        self.eval_params = [0.2, 0.5, 0.4, 0.5]
 
         self.obstacles = []
 
         # Create a clock instance
         self.clock = rclpy.time.Time()
+
+        self.wait_for_next_goal = True
+
+
+
+
+
+
+    def goal_pose_callback(self,msg):
+
+        self.goal_pose[0] = msg.pose.position.x
+        self.goal_pose[1] = msg.pose.position.y
+
+        self.wait_for_next_goal = False
+
+
+
+
+
+    # Callback for Odometry data to update robot's pose
+    def odom_callback(self, msg):
+        # Extract robot pose and velocity from Odometry message
+        pose = msg.pose.pose
+        vel = msg.twist.twist
+
+        # Extract x, y coordinates from the pose
+        x = pose.position.x
+        y = pose.position.y
+
+        # Convert quaternion to Euler angles (yaw, pitch, roll)
+        self.quat = pose.orientation
+        euler = self.quaternion_to_euler(self.quat)
+        theta = euler[2]  # Convert from radians to degrees
+
+        # Extract linear and angular velocities
+        v = vel.linear.x
+        w = vel.angular.z
+
+        # Store the robot's pose and velocities
+        self.pose = [x, y, theta, v, w]
+
+        # Publish obstacles for visualization
+        self.publish_marker_array(self.obstacles)
+        if self.wait_for_next_goal == False:
+            u, trajDB = self.DynamicWindowApproach()
+
+            # Create a new Twist message
+            msg = Twist()
+
+            if abs(self.pose[0] - self.goal_pose[0]) > 0.05 and abs(self.pose[1] - self.goal_pose[1]) > 0.05:
+                # Set linear velocity (in meters per second)
+                msg.linear.x = float(u[0])*10
+
+                # Set angular velocity (in radians per second)
+                msg.angular.z = float(u[1])*10
+
+                # Log the velocity values
+                self.get_logger().info(f"Publishing: Linear: {msg.linear.x}, Angular: {msg.angular.z}")
+            else:
+                # Set linear velocity (in meters per second)
+                msg.linear.x = 0.0
+
+                # Set angular velocity (in radians per second)
+                msg.angular.z = 0.0
+
+                # Log the velocity values
+                self.get_logger().info(f"Goal Succeded - Goal :  {self.goal_pose}")
+
+                self.wait_for_next_goal = True
+
+            # Publish velocity command
+            self.cmd_vel_publisher.publish(msg)
+
+        # Publish velocity command
+        self.pubblish_goal_pose()
 
 
 
@@ -145,7 +228,7 @@ class turtlebot3_dwa(Node):
         normalized_evalDB = self.normalize_eval(evalDB)
         feval = [np.dot(self.eval_params[:3], db[2:5]) for db in normalized_evalDB]
         u = evalDB[np.argmax(feval)][:2]
-
+        
         return u, trajDB
 
 
@@ -229,60 +312,6 @@ class turtlebot3_dwa(Node):
 
 
 
-    # Callback for Odometry data to update robot's pose
-    def odom_callback(self, msg):
-        # Extract robot pose and velocity from Odometry message
-        pose = msg.pose.pose
-        vel = msg.twist.twist
-
-        # Extract x, y coordinates from the pose
-        x = pose.position.x
-        y = pose.position.y
-
-        # Convert quaternion to Euler angles (yaw, pitch, roll)
-        self.quat = pose.orientation
-        euler = self.quaternion_to_euler(self.quat)
-        theta = euler[2]  # Convert from radians to degrees
-
-        # Extract linear and angular velocities
-        v = vel.linear.x
-        w = vel.angular.z
-
-        # Store the robot's pose and velocities
-        self.pose = [x, y, theta, v, w]
-
-        # Publish obstacles for visualization
-        self.publish_marker_array(self.obstacles)
-
-        u, trajDB = self.DynamicWindowApproach()
-
-        # Create a new Twist message
-        msg = Twist()
-
-        if abs(self.pose[0] - self.goal_pose[0]) > 0.05 and abs(self.pose[1] - self.goal_pose[1]) > 0.05:
-            # Set linear velocity (in meters per second)
-            msg.linear.x = float(u[0])
-
-            # Set angular velocity (in radians per second)
-            msg.angular.z = float(u[1])
-
-            # Log the velocity values
-            self.get_logger().info(f"Publishing: Linear: {msg.linear.x}, Angular: {msg.angular.z}")
-        else:
-            # Set linear velocity (in meters per second)
-            msg.linear.x = 0.0
-
-            # Set angular velocity (in radians per second)
-            msg.angular.z = 0.0
-
-            # Log the velocity values
-            self.get_logger().info(f"Goal Succeded - Goal :  {self.goal_pose}")
-
-        # Publish velocity command
-        self.cmd_vel_publisher.publish(msg)
-
-        # Publish velocity command
-        self.pubblish_goal_pose()
 
 
 
@@ -322,7 +351,9 @@ class turtlebot3_dwa(Node):
             self.get_logger().info(f"Cluster {i+1}: Centroid = {centroid}")
         
         for obstacle in centroids:
-            self.obstacles.append(obstacle)
+            if abs(obstacle[0]) > 0.1 and abs(obstacle[0]) > 0.1 and abs(obstacle[0]) < 3.0 and abs(obstacle[0]) :
+                self.obstacles.append(obstacle)
+        
         
         self.callback_called = True  # Set flag to indicate that the callback has been called
 
