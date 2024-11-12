@@ -104,8 +104,7 @@ class turtlebot3_dwa(Node):
         # Create a clock instance for time-related functionality
         self.clock = rclpy.time.Time()
 
-        # Flag to manage whether the robot is waiting for a new goal pose
-        self.wait_for_next_goal = True
+
 
 
 
@@ -118,8 +117,6 @@ class turtlebot3_dwa(Node):
         self.goal_pose[0] = msg.pose.position.x  # Set the x-coordinate of the goal pose
         self.goal_pose[1] = msg.pose.position.y  # Set the y-coordinate of the goal pose
         
-        # Set the flag indicating the robot is no longer waiting for a new goal
-        self.wait_for_next_goal = False
 
 
 
@@ -150,35 +147,33 @@ class turtlebot3_dwa(Node):
 
         # Publish obstacles for visualization
         self.publish_marker_array(self.obstacles)
-        if self.wait_for_next_goal == False:
-            u, trajDB = self.DynamicWindowApproach()
+        u, trajDB = self.DynamicWindowApproach()
 
-            # Create a new Twist message
-            msg = Twist()
+        # Create a new Twist message
+        msg = Twist()
 
-            if abs(self.pose[0] - self.goal_pose[0]) > 0.05 and abs(self.pose[1] - self.goal_pose[1]) > 0.05:
-                # Set linear velocity (in meters per second)
-                msg.linear.x = float(u[0])*self.velocity_gain
+        if abs(self.pose[0] - self.goal_pose[0]) > 0.05 and abs(self.pose[1] - self.goal_pose[1]) > 0.05:
+            # Set linear velocity (in meters per second)
+            msg.linear.x = float(u[0])*self.velocity_gain
 
-                # Set angular velocity (in radians per second)
-                msg.angular.z = float(u[1])*self.velocity_gain
+            # Set angular velocity (in radians per second)
+            msg.angular.z = float(u[1])*self.velocity_gain
 
-                # Log the velocity values
-                self.get_logger().info(f"Publishing: Linear: {msg.linear.x}, Angular: {msg.angular.z}")
-            else:
-                # Set linear velocity (in meters per second)
-                msg.linear.x = 0.0
+            # Log the velocity values
+            self.get_logger().info(f"Publishing: Linear: {msg.linear.x}, Angular: {msg.angular.z}")
+        else:
+            # Set linear velocity (in meters per second)
+            msg.linear.x = 0.0
 
-                # Set angular velocity (in radians per second)
-                msg.angular.z = 0.0
+            # Set angular velocity (in radians per second)
+            msg.angular.z = 0.0
 
-                # Log the velocity values
-                self.get_logger().info(f"Goal Succeded - Goal :  {self.goal_pose}")
+            # Log the velocity values
+            self.get_logger().info(f"Goal Succeded - Goal :  {self.goal_pose}")
 
-                self.wait_for_next_goal = True
 
-            # Publish velocity command
-            self.cmd_vel_publisher.publish(msg)
+        # Publish velocity command
+        self.cmd_vel_publisher.publish(msg)
 
         # Publish velocity command
         self.pubblish_goal_pose()
@@ -387,13 +382,21 @@ class turtlebot3_dwa(Node):
         for i, (cluster, centroid) in enumerate(zip(clusters, centroids)):
             self.get_logger().info(f"Cluster {i+1}: Centroid = {centroid}")
         
-        for obstacle in centroids:
-            if abs(obstacle[0]) > 0.1 and abs(obstacle[0]) > 0.1 and abs(obstacle[0]) < 3.0 and abs(obstacle[0]) :
-                self.obstacles.append(obstacle)
-        
-        
-        self.callback_called = True  # Set flag to indicate that the callback has been called
+        obstacle_list = []
 
+        # Assuming 'centroids' is a list of obstacles in local frame
+        for obstacle in centroids:
+            # Check the obstacle condition
+            if abs(obstacle[0]) > 0.1 and abs(obstacle[1]) > 0.1 and abs(obstacle[0]) < 3.0 and abs(obstacle[1]) < 3.0:
+                # Apply the correct transformation equations
+                x_global = self.pose[0] + obstacle[0] * math.cos(self.pose[2]) - obstacle[1] * math.sin(self.pose[2])
+                y_global = self.pose[1] + obstacle[0] * math.sin(self.pose[2]) + obstacle[1] * math.cos(self.pose[2])
+
+
+                obstacle_list.append([x_global,y_global])
+                
+
+        self.obstacles = obstacle_list
 
 
 
