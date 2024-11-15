@@ -13,7 +13,6 @@ def generate_launch_description():
     # Define the parameters to pass to the nodes
     parameters = {
         'obstacle_radius': 0.2,  # The radius of obstacles to be considered
-        'goal_pose': [0.0, 0.0],  # The goal position in x and y coordinates
         'kinematics': [0.2, 2.84, 0.5, 3.2, 0.01, 0.1],  # Kinematic parameters for the robot
         'eval_params': [0.2, 0.3, 0.1, 0.5],  # Evaluation parameters for decision making
         'velocity_gain': 1.0,  # Gain for controlling robot's velocity
@@ -48,7 +47,6 @@ def generate_launch_description():
         output='screen',  # Output logs to the screen
         parameters=[  # Pass the defined parameters to the node
                 {'obstacle_radius': parameters['obstacle_radius'], 
-                 'goal_pose': parameters['goal_pose'], 
                  'kinematics': parameters['kinematics'], 
                  'eval_params': parameters['eval_params'], 
                  'velocity_gain': parameters['velocity_gain']
@@ -56,9 +54,21 @@ def generate_launch_description():
             ],
     )
 
+    # Run the turtlebot3_dwa node with the parameters defined earlier
+    turtlebot3_map_generator = Node(
+        package='turtlebot3_dwa',  # ROS package for DWA algorithm
+        executable='turtlebot3_map_generator',  # Executable for the DWA algorithm
+        name='turtlebot3_map_generator',  # Node name
+        output='screen',  # Output logs to the screen
+    )
+
+
+    
+
     # Return a LaunchDescription containing all the nodes to launch
     return LaunchDescription([
         gazebo_launch,  # Launch the gazebo simulation with DQN
         rviz2,  # Launch RViz2 for visualization
         turtlebot3_dwa,  # Launch the turtlebot3 DWA node
+        turtlebot3_map_generator, # Launch the turtlebot3 map generator node
     ])

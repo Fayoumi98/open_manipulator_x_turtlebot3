@@ -24,6 +24,7 @@ setup(
     entry_points={
         'console_scripts': [
             'turtlebot3_dwa = turtlebot3_dwa.turtlebot3_dwa:main',
+            'turtlebot3_map_generator = turtlebot3_dwa.turtlebot3_map_generator:main',
         ],
     },
 )

@@ -72,7 +72,7 @@
     </scene>
     <gui fullscreen='0'>
       <camera name='user_camera'>
-        <pose>-0.869361 2.37142 36.87 0 1.5698 0.013598</pose>
+        <pose>8.84709 -0.098427 33.5176 -0 1.3098 -3.11041</pose>
         <view_controller>orbit</view_controller>
         <projection_type>perspective</projection_type>
       </camera>
@@ -754,54 +754,54 @@
       </plugin>
     </model>
     <state world_name='default'>
-      <sim_time>363 980000000</sim_time>
-      <real_time>76 476163060</real_time>
-      <wall_time>1730492992 414492177</wall_time>
-      <iterations>76279</iterations>
+      <sim_time>256 341000000</sim_time>
+      <real_time>109 633148506</real_time>
+      <wall_time>1731645725 612290940</wall_time>
+      <iterations>109170</iterations>
       <model name='burger'>
-        <pose>8e-05 -1e-06 0.008529 9.9e-05 0.005735 9e-06</pose>
+        <pose>7.3e-05 -1e-06 0.008534 9.9e-05 0.005736 4e-06</pose>
         <scale>1 1 1</scale>
         <link name='base_footprint'>
-          <pose>8e-05 -1e-06 0.008529 9.9e-05 0.005735 9e-06</pose>
-          <velocity>3e-06 -0 -0.05048 0.0001 0.000673 0</velocity>
-          <acceleration>0.000445 6e-06 0.428433 -3e-06 0.04685 3e-06</acceleration>
-          <wrench>0.000445 6e-06 0.428433 0 -0 0</wrench>
+          <pose>7.3e-05 -1e-06 0.008534 9.9e-05 0.005736 4e-06</pose>
+          <velocity>5e-06 -0 -0.04933 0.0001 0.000867 0</velocity>
+          <acceleration>0.000445 1e-06 0.230493 -8e-06 0.045364 3e-06</acceleration>
+          <wrench>0.000445 1e-06 0.230493 0 -0 0</wrench>
         </link>
         <link name='base_link'>
-          <pose>8e-05 -1e-06 0.008532 9.9e-05 0.005735 9e-06</pose>
-          <velocity>3e-06 -0 -0.050994 0.000101 0.00068 0</velocity>
-          <acceleration>0.003733 6e-06 0.428718 -3e-06 0.046852 3e-06</acceleration>
-          <wrench>0.003082 5e-06 0.354007 0 -0 0</wrench>
+          <pose>7.3e-05 -1e-06 0.008537 9.9e-05 0.005736 4e-06</pose>
+          <velocity>5e-06 0 -0.049846 0.000101 0.000874 0</velocity>
+          <acceleration>0.003628 2e-06 0.232433 -8e-06 0.045352 3e-06</acceleration>
+          <wrench>0.002996 1e-06 0.191928 0 -0 0</wrench>
         </link>
         <link name='base_scan'>
-          <pose>8e-05 -1e-06 0.008531 9.9e-05 0.005735 9e-06</pose>
-          <velocity>2e-06 0 -0.050935 0.000101 0.000679 0</velocity>
-          <acceleration>0.007992 6e-06 0.428266 -3e-06 0.046851 3e-06</acceleration>
-          <wrench>0.000911 1e-06 0.048822 0 -0 0</wrench>
+          <pose>7.3e-05 -1e-06 0.008536 9.9e-05 0.005736 4e-06</pose>
+          <velocity>4e-06 0 -0.049786 0.000101 0.000874 0</velocity>
+          <acceleration>0.007752 3e-06 0.231807 -8e-06 0.045353 3e-06</acceleration>
+          <wrench>0.000884 0 0.026426 0 -0 0</wrench>
         </link>
         <link name='caster_back_link'>
-          <pose>-0.080941 -1e-06 0.004996 -1.5796 -0.012888 -2.2e-05</pose>
-          <velocity>-0 0 -0.050884 -2.7e-05 -8.8e-05 0</velocity>
-          <acceleration>1e-06 0 0.430707 8e-06 -0.000487 0</acceleration>
-          <wrench>0 0 0.002154 0 -0 0</wrench>
+          <pose>-0.080949 -1e-06 0.005001 -1.57681 -0.003963 -4.6e-05</pose>
+          <velocity>-0 0 -0.049721 -2.7e-05 -7.5e-05 0</velocity>
+          <acceleration>1.1e-05 0 0.234475 -4.7e-05 0.001641 0</acceleration>
+          <wrench>0 0 0.001172 0 -0 0</wrench>
         </link>
         <link name='imu_link'>
-          <pose>8e-05 -1e-06 0.008528 9.9e-05 0.005735 9e-06</pose>
-          <velocity>4e-06 -0 -0.050479 0.0001 0.000657 0</velocity>
-          <acceleration>0.000447 6e-06 0.428435 -3e-06 0.046812 3e-06</acceleration>
-          <wrench>0.000447 6e-06 0.428435 0 -0 0</wrench>
+          <pose>7.3e-05 -1e-06 0.008534 9.9e-05 0.005736 4e-06</pose>
+          <velocity>6e-06 -0 -0.049329 0.0001 0.000851 0</velocity>
+          <acceleration>0.000443 1e-06 0.230493 -8e-06 0.045379 3e-06</acceleration>
+          <wrench>0.000443 1e-06 0.230493 0 -0 0</wrench>
         </link>
         <link name='wheel_left_link'>
-          <pose>6.5e-05 -1e-06 0.008536 9.9e-05 0.006374 9e-06</pose>
-          <velocity>7e-06 -1e-06 -0.051763 0.000101 0.00068 0</velocity>
-          <acceleration>0.001546 0 0.425641 -5e-06 0.046844 5e-06</acceleration>
-          <wrench>4.4e-05 0 0.01213 0 -0 0</wrench>
+          <pose>6.2e-05 -1e-06 0.008541 9.9e-05 0.006187 5e-06</pose>
+          <velocity>9e-06 -1e-06 -0.050617 0.000101 0.000874 0</velocity>
+          <acceleration>0.001496 0 0.231844 -8e-06 0.045345 5e-06</acceleration>
+          <wrench>4.3e-05 0 0.006607 0 -0 0</wrench>
         </link>
         <link name='wheel_right_link'>
-          <pose>6.4e-05 -1e-06 0.008536 9.9e-05 0.006418 9e-06</pose>
-          <velocity>7e-06 -1e-06 -0.051795 0.000101 0.00068 0</velocity>
-          <acceleration>0.001546 0 0.425642 -5e-06 0.046844 5e-06</acceleration>
-          <wrench>4.4e-05 0 0.01213 0 -0 0</wrench>
+          <pose>6.2e-05 -1e-06 0.008541 9.9e-05 0.006218 5e-06</pose>
+          <velocity>9e-06 -1e-06 -0.050648 0.000101 0.000874 0</velocity>
+          <acceleration>0.001496 0 0.231845 -8e-06 0.045345 5e-06</acceleration>
+          <wrench>4.3e-05 0 0.006607 0 -0 0</wrench>
         </link>
       </model>
       <model name='ground_plane'>
@@ -815,120 +815,120 @@
         </link>
       </model>
       <model name='turtlebot3_dqn_obstacles'>
-        <pose>1.22047 2.60299 0 0 -0 0</pose>
+        <pose>1.9904 2.39568 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>1.22047 2.60299 0 0 -0 0</pose>
+          <pose>1.9904 2.39568 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
       <model name='turtlebot3_dqn_obstacles_clone'>
-        <pose>1.21167 -2.31471 0 0 -0 0</pose>
+        <pose>1.93907 -2.47151 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>1.21167 -2.31471 0 0 -0 0</pose>
+          <pose>1.93907 -2.47151 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_0'>
-        <pose>7.13719 2.55954 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone'>
+        <pose>-2.07421 -2.39914 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>7.13719 2.55954 0 0 -0 0</pose>
+          <pose>-2.07421 -2.39914 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_1'>
-        <pose>7.16586 1.63452 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_0'>
+        <pose>-1.81665 2.44623 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>7.16586 1.63452 0 0 -0 0</pose>
+          <pose>-1.81665 2.44623 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_2'>
-        <pose>7.1763 -1.51575 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_1'>
+        <pose>1.90677 -6.84738 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>7.1763 -1.51575 0 0 -0 0</pose>
+          <pose>1.90677 -6.84738 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_3'>
-        <pose>7.20688 -2.63768 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_2'>
+        <pose>-1.93063 -6.94983 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>7.20688 -2.63768 0 0 -0 0</pose>
+          <pose>-1.93063 -6.94983 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_4'>
-        <pose>8.06686 -2.72682 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_3'>
+        <pose>6.72032 -2.33965 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>8.06686 -2.72682 0 0 -0 0</pose>
+          <pose>6.72032 -2.33965 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_5'>
-        <pose>8.07662 -1.66152 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_4'>
+        <pose>6.7214 -6.86599 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>8.07662 -1.66152 0 0 -0 0</pose>
+          <pose>6.7214 -6.86599 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_6'>
-        <pose>8.03628 2.53985 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_5'>
+        <pose>-1.82608 6.93652 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>8.03628 2.53985 0 0 -0 0</pose>
+          <pose>-1.82608 6.93652 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_7'>
-        <pose>8.04462 1.6719 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_6'>
+        <pose>1.89679 7.04697 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>8.04462 1.6719 0 0 -0 0</pose>
+          <pose>1.89679 7.04697 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_8'>
-        <pose>4.30156 -5.53989 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_7'>
+        <pose>6.642 2.41902 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>4.30156 -5.53989 0 0 -0 0</pose>
+          <pose>6.642 2.41902 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
         </link>
       </model>
-      <model name='turtlebot3_dqn_obstacles_clone_9'>
-        <pose>4.24769 5.82482 0 0 -0 0</pose>
+      <model name='turtlebot3_dqn_obstacles_clone_clone_8'>
+        <pose>6.68481 7.12269 0 0 -0 0</pose>
         <scale>1 1 1</scale>
         <link name='obstacles::obstacle'>
-          <pose>4.24769 5.82482 0 0 -0 0</pose>
+          <pose>6.68481 7.12269 0 0 -0 0</pose>
           <velocity>0 0 0 0 -0 0</velocity>
           <acceleration>0 0 0 0 -0 0</acceleration>
           <wrench>0 0 0 0 -0 0</wrench>
@@ -1099,9 +1099,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>2.31849 -2.95129 0 0 -0 0</pose>
+      <pose>2.03481 -0.469405 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_0'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -1262,9 +1262,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>7.13719 2.55954 0 0 -0 0</pose>
+      <pose>-2.07421 -2.39914 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_1'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_0'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -1425,9 +1425,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>7.16586 1.63452 0 0 -0 0</pose>
+      <pose>-1.81665 2.44623 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_2'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_1'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -1588,9 +1588,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>7.1763 -1.51575 0 0 -0 0</pose>
+      <pose>1.90677 -6.84738 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_3'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_2'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -1751,9 +1751,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>7.20688 -2.63768 0 0 -0 0</pose>
+      <pose>-1.93063 -6.94983 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_4'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_3'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -1914,9 +1914,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>8.06686 -2.72682 0 0 -0 0</pose>
+      <pose>6.72032 -2.33965 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_5'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_4'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -2077,9 +2077,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>8.07662 -1.66152 0 0 -0 0</pose>
+      <pose>6.7214 -6.86599 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_6'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_5'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -2240,9 +2240,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>8.03628 2.53985 0 0 -0 0</pose>
+      <pose>-1.82608 6.93652 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_7'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_6'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -2403,9 +2403,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>8.04462 1.6719 0 0 -0 0</pose>
+      <pose>1.89679 7.04697 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_8'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_7'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -2566,9 +2566,9 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>5.54596 -5.53989 0 0 -0 0</pose>
+      <pose>6.642 2.41902 0 0 -0 0</pose>
     </model>
-    <model name='turtlebot3_dqn_obstacles_clone_9'>
+    <model name='turtlebot3_dqn_obstacles_clone_clone_8'>
       <plugin name='obstacles' filename='libobstacles.so'/>
       <allow_auto_disable>1</allow_auto_disable>
       <frame name='obstacles::__model__' attached_to='obstacles::obstacle'>
@@ -2729,7 +2729,7 @@
         <kinematic>0</kinematic>
       </link>
       <static>1</static>
-      <pose>5.65475 5.82482 0 0 -0 0</pose>
+      <pose>6.68481 7.12269 0 0 -0 0</pose>
     </model>
   </world>
 </sdf>
