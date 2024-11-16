@@ -17,7 +17,7 @@ from geometry_msgs.msg import Twist
 from builtin_interfaces.msg import Duration
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from std_msgs.msg import Int32
-
+from matplotlib.animation import FuncAnimation
 
  
 
@@ -103,6 +103,11 @@ class turtlebot3_dwa(Node):
         self.goal_pose_idx = 0
         
 
+        # Create lists to store velocity profiles for plotting
+        self.linear_velocities = []
+        self.angular_velocities = []
+        self.time_axis = []
+        self.t = 0
 
 
 
@@ -132,10 +137,6 @@ class turtlebot3_dwa(Node):
 
         # Store the robot's pose and velocities
         self.pose = [x, y, theta, v, w]
-
-        # Publish obstacles for visualization
-        
-
         
 
         if(self.goal_pose_idx < len(self.goal_pose_list)):
@@ -162,7 +163,10 @@ class turtlebot3_dwa(Node):
                     flag = Int32()
                     flag.data = 1
                     self.mapping_state_flag_publisher.publish(flag)
+                    
                     self.get_logger().info(f"Mapping Done !!!")
+
+                    #self.plot_velocity_profiles()
 
                 self.goal_pose_idx += 1
 
@@ -199,6 +203,12 @@ class turtlebot3_dwa(Node):
         dt = (self.get_clock().now().nanoseconds - self.previous_time) * 10**-9
         self.previous_time = self.get_clock().now().nanoseconds  # Update the previous time
         
+        # Store the velocities in the lists
+        self.linear_velocities.append(self.pose[3])
+        self.angular_velocities.append(self.pose[4])
+        self.t += dt
+        self.time_axis.append(self.t)
+
         # Calculate Dynamic Window
         # Vs defines the linear velocities (min, max), based on kinematics parameters
         Vs = [0, self.kinematics[0], -self.kinematics[0], self.kinematics[1]]
@@ -556,7 +566,33 @@ class turtlebot3_dwa(Node):
         self.trajectory_marker_publisher.publish(marker_array)
 
 
+    
 
+
+    def plot_velocity_profiles(self):
+        # Create time axis based on the number of data points
+        time_axis = np.arange(len(self.linear_velocities))
+
+        # Create the figure and axis for the plot
+        plt.figure(figsize=(10, 6))
+
+        # Plot the linear velocity profile
+        plt.subplot(2, 1, 1)
+        plt.plot(time_axis, self.linear_velocities, label='Linear Velocity (m/s)', color='blue')
+        plt.xlabel('Time (iterations)')
+        plt.ylabel('Linear Velocity (m/s)')
+        plt.legend()
+
+        # Plot the angular velocity profile
+        plt.subplot(2, 1, 2)
+        plt.plot(time_axis, self.angular_velocities, label='Angular Velocity (rad/s)', color='red')
+        plt.xlabel('Time (iterations)')
+        plt.ylabel('Angular Velocity (rad/s)')
+        plt.legend()
+
+        # Display the plot
+        plt.tight_layout()
+        plt.show()
 
 
 

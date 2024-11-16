@@ -8,7 +8,7 @@ from nav_msgs.msg import Odometry
 from std_msgs.msg import Header
 from rclpy.qos import QoSProfile
 from std_msgs.msg import Int32
-
+import matplotlib.pyplot as plt
 
 
 
@@ -16,12 +16,14 @@ class turtlebot3_AStarPlanner(Node):
     def __init__(self):
         super().__init__('turtlebot3_astar_planner')
         self.map = None
-        self.start = False
+        self.start = None
+        self.start_flag = False
         self.resolution = 0.05  # Grid cell size (m)
         self.expansion_queue = []
         self.path = None
 
         # Hardcoded goal position in world coordinates (example: x=1.0, y=1.0)
+        self.start_point = (0.0, 0.0)
         self.goal_world = (5.0, 4.0)  # Goal in world coordinates
         self.goal = None  # To store goal in grid coordinates
 
@@ -49,9 +51,9 @@ class turtlebot3_AStarPlanner(Node):
 
     def planning_state_flag_callback(self,msg):
         if msg.data == 1:
-            self.start = True
+            self.start_flag = True
         else:
-            self.start = False
+            self.start_flag = False
 
 
 
@@ -59,9 +61,10 @@ class turtlebot3_AStarPlanner(Node):
         
         self.map = np.array(msg.data).reshape((msg.info.height, msg.info.width))
         #self.get_logger().info(f"Received grid map: {msg.info.width} x {msg.info.height}")
-        if self.start:
+        if self.start_flag:
             self.goal = self.world_to_grid(*self.goal_world)  # Convert goal to grid
             self.plan_path()
+            #self.plot_grid()
 
 
 
@@ -73,10 +76,10 @@ class turtlebot3_AStarPlanner(Node):
 
     def odom_callback(self, msg):
         
-        if self.start:
+        if self.start_flag:
             x = msg.pose.pose.position.x
             y = msg.pose.pose.position.y
-            self.start = self.world_to_grid(x, y)  # Convert robot position to grid
+            self.start = self.world_to_grid(0.0, 0.0)  # Convert robot position to grid
             self.get_logger().info(f"Robot start position in grid: {self.start}")
             
             self.plan_path()
@@ -94,8 +97,6 @@ class turtlebot3_AStarPlanner(Node):
         grid_x = int((x + (self.map.shape[1] * self.resolution) / 2) / self.resolution)
         grid_y = int((y + (self.map.shape[0] * self.resolution) / 2) / self.resolution)
         return grid_x, grid_y
-
-
 
 
 
@@ -141,7 +142,7 @@ class turtlebot3_AStarPlanner(Node):
                         parent[neighbor[0], neighbor[1]] = current
                         heapq.heappush(queue, (priority, neighbor))
 
-        self.start = False
+        self.start_flag = False
         
         self.path = self.reconstruct_path(start, goal, parent)
         self.publish_path(self.path)
@@ -208,6 +209,52 @@ class turtlebot3_AStarPlanner(Node):
 
 
 
+
+
+    def plot_grid(self):
+        start = self.start
+        goal = self.goal
+        path = self.path
+
+        # Create a figure for the grid with a white background
+        plt.figure(figsize=(8, 8))
+        plt.gcf().set_facecolor('white')  # Set the background color of the plot to white
+
+        # Set the colormap to display obstacles in black and free space in white
+        cmap = plt.cm.binary  # 'binary' colormap for black and white
+
+        # Resize the map to a 300x300 grid if it's not already
+        grid_resized = np.resize(self.map, (300, 300))  # Resize map to 300x300 grid
+
+        # Plot the grid map (obstacles are black, free space is white)
+        plt.imshow(grid_resized, cmap=cmap, origin='lower', extent=[0, 300, 0, 300])
+
+        # Plot the start and goal positions
+        plt.plot(start[1], start[0], 'go', markersize=10, label="Start")  # Green dot for start
+        plt.plot(goal[1], goal[0], 'ro', markersize=10, label="Goal")    # Red dot for goal
+
+        # Plot the path
+        if path:
+            path_x, path_y = zip(*path)
+            plt.plot(path_y, path_x, 'b-', label="Path")  # Blue line for path
+
+        # Set title and labels
+        plt.title("A* Path Planning")
+        plt.xlabel("X (Grid)")
+        plt.ylabel("Y (Grid)")
+
+        # Set grid spacing (background grid size)
+        plt.xticks(np.arange(0, 301, 10))  # Set x-axis ticks with 10 unit spacing
+        plt.yticks(np.arange(0, 301, 10))  # Set y-axis ticks with 10 unit spacing
+
+        # Show the legend in the top-left corner
+        plt.legend(loc='upper left')
+
+        # Show the grid with black lines
+        plt.grid(True, which='both', color='black', linestyle='-', linewidth=0.5)
+
+        # Display the plot
+        plt.show()
 
 
 def main(args=None):

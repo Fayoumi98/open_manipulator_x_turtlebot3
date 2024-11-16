@@ -257,7 +257,7 @@ class turtlebot3_map_generator(Node):
 
         # Publish the grid map
         self.grid_map_publisher.publish(grid_msg)
-        self.get_logger().info("Published grid map with circular obstacles.")
+        #self.get_logger().info("Published grid map with circular obstacles.")
 
 
 

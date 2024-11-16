@@ -6,6 +6,7 @@ import math
 import numpy as np
 from nav_msgs.msg import Path
 from rclpy.qos import QoSProfile
+import matplotlib.pyplot as plt
 
 
 
@@ -50,6 +51,18 @@ class turtlebot3_controller_pure_pursuit(Node):
 
         self.get_logger().info("Pure Pursuit Controller Node Initialized.")
 
+
+        # Store the actual path
+        self.actual_path = []
+        self.desired_path = []
+
+
+
+
+
+
+
+
     def odom_callback(self, msg):
         # Extract the robot's position and orientation from the Odometry message
         x = msg.pose.pose.position.x
@@ -60,14 +73,42 @@ class turtlebot3_controller_pure_pursuit(Node):
         # Update the current pose
         self.current_pose = (x, y, yaw)
 
+        
+
         # Call the path tracking algorithm
         if not self.goal_reached and len(self.path) > 0:
+            # Store the actual path
+            self.actual_path.append([x, y])
             self.pure_pursuit()
+        
+        
+        if self.goal_reached:
+            self.plot_comparison()
+        
+        
+
+
+
+
+
+
+
+
 
     def path_callback(self, msg):
         self.path = [[pose.pose.position.x, pose.pose.position.y] for pose in msg.poses]
+        self.desired_path = [[pose.pose.position.x, pose.pose.position.y] for pose in msg.poses]
+
         if self.path:
             self.get_logger().info(f"Received path with {len(self.path)} waypoints.")
+
+
+
+
+
+
+
+
 
     def pure_pursuit(self):
         # Ensure the current pose is available
@@ -88,6 +129,7 @@ class turtlebot3_controller_pure_pursuit(Node):
                     self.goal_reached = True
                     self.cmd_vel_publisher.publish(Twist())  # Stop the robot
                     self.get_logger().info("Goal reached!")
+                    
                     return
 
             # Transform the goal point to the robot's coordinate frame
@@ -107,6 +149,14 @@ class turtlebot3_controller_pure_pursuit(Node):
             cmd_vel.angular.z = angular_velocity
             self.cmd_vel_publisher.publish(cmd_vel)
 
+
+
+
+
+
+
+
+
     def quaternion_to_yaw(self, quat):
         """
         Converts a quaternion to a yaw angle (z-axis rotation).
@@ -117,6 +167,37 @@ class turtlebot3_controller_pure_pursuit(Node):
 
         
         
+
+
+
+
+    def plot_comparison(self):
+        # Clear the previous plot to avoid duplicate legends
+        plt.clf()
+
+        # Extract coordinates for actual and desired paths
+        x_actual = [point[0] for point in self.actual_path]
+        y_actual = [point[1] for point in self.actual_path]
+
+        x_desired = [point[0] for point in self.desired_path]
+        y_desired = [point[1] for point in self.desired_path]
+
+        # Plot start, goal, and paths
+        plt.plot(x_desired[0], y_desired[0], 'go', markersize=10, label="Start")  # Green dot for start
+        plt.plot(x_desired[-1], y_desired[-1], 'ro', markersize=10, label="Goal")  # Red dot for goal
+        plt.plot(x_desired, y_desired, 'g-', label="Desired Path")  # Green line for desired path
+        plt.plot(x_actual, y_actual, 'b-', label="Actual Path")  # Blue line for actual path
+
+        # Add titles, labels, legend, and grid
+        plt.title("Comparison of Actual and Desired Paths")
+        plt.xlabel("X (m)")
+        plt.ylabel("Y (m)")
+        plt.legend(loc="upper left")
+        plt.grid(True)
+
+        # Use non-blocking display or save to file
+        plt.show(block=False)
+        plt.pause(0.001)  # Or save as file: plt.savefig("path_comparison.png")
 
 
 
