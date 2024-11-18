@@ -18,7 +18,7 @@ from builtin_interfaces.msg import Duration
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from std_msgs.msg import Int32
 from matplotlib.animation import FuncAnimation
-
+import time
  
 
 # Define the main node class for controlling the robot
@@ -27,6 +27,9 @@ class turtlebot3_dwa(Node):
 
         # Initialize the ROS node
         super().__init__('turtlebot3_dwa')  # Initialize the node with the name 'turtlebot3_dwa'
+
+        # 5-second delay before the rest of the code is executed
+        time.sleep(5)  # Sleep for 5 seconds
 
         # Define a QoS profile for laser scan subscription
         qos_profile = QoSProfile(
@@ -58,7 +61,7 @@ class turtlebot3_dwa(Node):
         self.cmd_vel_publisher = self.create_publisher(Twist, 'cmd_vel', 10)
 
         # Set the robot radius (e.g., for collision detection)
-        self.robot_R = 0.15
+        self.robot_R = 0.1
 
         # Initialize time tracking variables for timestamp management
         self.current_time = self.get_clock().now().nanoseconds * 10**-9  # Current time in seconds
@@ -74,13 +77,13 @@ class turtlebot3_dwa(Node):
         self.mapping_state_flag_publisher = self.create_publisher(Int32, '/mapping_state_flag', 10)
 
         # Initialize the robot's pose, including position (x, y), orientation (yaw), and velocity parameters
-        self.pose = []
+        self.pose = None
 
         # Declare ROS parameters with default values (obstacle radius, goal pose, kinematics, etc.)
         self.declare_parameter('obstacle_radius', 0.3)
-        self.declare_parameter('kinematics', [0.1, 1.84, 0.5, 3.2, 0.01, 0.1])
-        self.declare_parameter('eval_params', [0.2, 0.5, 0.4, 0.5])
-        self.declare_parameter('velocity_gain', 10.0)
+        self.declare_parameter('kinematics', [0.2, 1.84, 0.5, 3.2, 0.1, 0.2])
+        self.declare_parameter('eval_params', [0.3, 0.8, 0.4, 1.0])
+        self.declare_parameter('velocity_gain', 1.0)
 
         # Retrieve the parameter values set earlier
         self.obstacle_radius = self.get_parameter('obstacle_radius').get_parameter_value().double_value
@@ -98,7 +101,7 @@ class turtlebot3_dwa(Node):
         self.exploration_done_flag = False
 
         # Current goal
-        self.goal_pose_list = [[0.0, 0.0],[3.0 , 3.0],[2.0 , -2.0],[-3.0 , -3.0],[-0.2, 0.0]]
+        self.goal_pose_list = [[1.7, 2.0],[1.9 , -1.5],[-1.5 , -1.5],[0.0 , 0.0]]
         self.goal_pose = []
         self.goal_pose_idx = 0
         
@@ -137,7 +140,7 @@ class turtlebot3_dwa(Node):
 
         # Store the robot's pose and velocities
         self.pose = [x, y, theta, v, w]
-        
+
 
         if(self.goal_pose_idx < len(self.goal_pose_list)):
             # Create a new Twist message
@@ -148,8 +151,12 @@ class turtlebot3_dwa(Node):
 
             self.publish_marker_array(self.obstacles)
             u, trajDB = self.DynamicWindowApproach()
+            # Check if the goal has been reached
+            goal_tolerance = 0.1  # Allowable distance to the goal
+            distance_to_goal = math.sqrt((self.pose[0] - self.goal_pose[0])**2 + (self.pose[1] - self.goal_pose[1])**2)
 
-            if (abs(self.pose[0] - self.goal_pose[0]) > 0.05) and (abs(self.pose[1] - self.goal_pose[1]) > 0.05):
+            if distance_to_goal > goal_tolerance:
+            
                 # Set linear velocity (in meters per second)
                 msg.linear.x = float(u[0])*self.velocity_gain
 
@@ -191,10 +198,13 @@ class turtlebot3_dwa(Node):
 
 
 
+
+
+
     def DynamicWindowApproach(self):
         # Store the current goal pose
         goal = self.goal_pose
-        
+        self.t = 0
         # Initialize evaluation and trajectory databases
         evalDB = []  # List to store evaluations for each trajectory
         trajDB = []  # List to store the generated trajectories
@@ -340,9 +350,10 @@ class turtlebot3_dwa(Node):
         # is computed using the Euclidean norm (np.linalg.norm).
         # If there are no obstacles, the function returns 'inf' as a fallback.
         dist = min([np.linalg.norm(np.array(ob) - x[:2]) for ob in self.obstacles] or [float('inf')])
-
-        # Return the minimum distance to an obstacle
-        return dist
+        dist = [np.linalg.norm(np.array(ob) - x[:2]) for ob in self.obstacles]
+        safe_dist = self.robot_R + self.obstacle_radius
+        return min(dist) if dist else float('inf')
+        
 
 
 
@@ -369,8 +380,12 @@ class turtlebot3_dwa(Node):
 
 
 
+
     # Callback for LaserScan data to process lidar data
     def scan_callback(self, msg):
+
+        if self.pose == None:
+            return
         
         # Convert the LaserScan ranges (polar coordinates) into Cartesian coordinates
         ranges = np.array(msg.ranges)
@@ -386,29 +401,32 @@ class turtlebot3_dwa(Node):
         y_coords = ranges * np.sin(angles)
         points = np.vstack((x_coords, y_coords)).T
 
-        # Cluster the points using a simple DBSCAN clustering method
-        clusters, centroids = self.cluster_lidar_data(points)
-
-        # Log cluster and centroid information
-        for i, (cluster, centroid) in enumerate(zip(clusters, centroids)):
-            #self.get_logger().info(f"Cluster {i+1}: Centroid = {centroid}")
-            pass
-        
+        # Initialize a list to store global frame obstacle positions
         obstacle_list = []
 
-        # Assuming 'centroids' is a list of obstacles in local frame
-        for obstacle in centroids:
-            # Check the obstacle condition
-            if abs(obstacle[0]) > 0.1 and abs(obstacle[1]) > 0.1 and abs(obstacle[0]) < 3.0 and abs(obstacle[1]) < 3.0:
-                # Apply the correct transformation equations
-                x_global = self.pose[0] + obstacle[0] * math.cos(self.pose[2]) - obstacle[1] * math.sin(self.pose[2])
-                y_global = self.pose[1] + obstacle[0] * math.sin(self.pose[2]) + obstacle[1] * math.cos(self.pose[2])
+        
 
+        
+        
+        # Transform each point to the global frame
+        for point in points:
+            dist = math.sqrt(point[0]**2 + point[1]**2)
 
-                obstacle_list.append([x_global,y_global])
+            if dist > 0.01 and dist < 1.2:
+                # Apply the transformation from the robot's frame to the global frame
+                x_global = self.pose[0] + point[0] * math.cos(self.pose[2]) - point[1] * math.sin(self.pose[2])
+                y_global = self.pose[1] + point[0] * math.sin(self.pose[2]) + point[1] * math.cos(self.pose[2])
                 
+                # Append the transformed point to the obstacle list
+                obstacle_list.append([x_global, y_global])
 
+        # Update the obstacles list with transformed points
         self.obstacles = obstacle_list
+
+        self.publish_marker_array(self.obstacles)
+
+        
+        
 
 
 
@@ -438,93 +456,6 @@ class turtlebot3_dwa(Node):
         return roll, pitch, yaw
 
 
-
-
-
-    # Function to cluster lidar data and calculate centroids
-    def cluster_lidar_data(self, points, epsilon=0.5, min_points=2):
-        # Initialize list to store the clusters and a boolean array to track visited points
-        clusters = []
-        visited = np.zeros(len(points), dtype=bool)
-
-        # DBSCAN-like clustering logic
-        for i, point in enumerate(points):
-            # Skip points that have already been visited
-            if visited[i]:
-                continue
-            neighbors = []
-
-            # Find all points that are within 'epsilon' distance from the current point
-            for j, other_point in enumerate(points):
-                if np.linalg.norm(point - other_point) <= epsilon:
-                    neighbors.append(j)
-
-            # Mark the current point as visited
-            visited[i] = True
-
-            # If enough neighbors are found, consider it a valid cluster
-            if len(neighbors) >= min_points:
-                cluster = neighbors
-                clusters.append(cluster)
-                visited[neighbors] = True  # Mark all neighbors as visited
-
-        # Compute the centroid for each cluster
-        centroids = []
-        for cluster in clusters:
-            # Extract points belonging to the current cluster
-            cluster_points = points[cluster]
-            # Calculate the centroid by averaging the points in the cluster
-            centroid = np.mean(cluster_points, axis=0)
-            centroids.append(centroid)
-
-        # Convert the list of centroids to a numpy array and return the clusters and centroids
-        centroids = np.array(centroids)
-
-        return clusters, centroids
-
-
-
-
-
-
-    # Function to publish markers to visualize the obstacles in RViz
-    def publish_marker_array(self, centroids):
-        marker_array = MarkerArray()
-
-        # Create and append markers for each centroid
-        for i, centroid in enumerate(centroids):
-            marker = self.create_marker(centroid, i)
-            marker_array.markers.append(marker)
-
-        # Publish the array of markers
-        self.marker_publisher.publish(marker_array)
-
-
-
-
-
-
-    # Function to create a marker for each centroid
-    def create_marker(self, centroid, index):
-        marker = Marker()
-        marker.header.frame_id = "odom"
-        marker.header.stamp = self.get_clock().now().to_msg()
-        marker.ns = "lidar_clusters"
-        marker.id = index
-        marker.type = Marker.SPHERE
-        marker.action = Marker.ADD
-        marker.pose.position.x = centroid[0]
-        marker.pose.position.y = centroid[1]
-        marker.pose.position.z = 0.0
-        marker.scale.x = 0.3
-        marker.scale.y = 0.3
-        marker.scale.z = 0.1
-        marker.color.a = 1.0  # Set opacity
-        marker.color.r = 0.0
-        marker.color.g = 0.0
-        marker.color.b = 1.0  # Blue color
-
-        return marker
 
 
 
@@ -621,6 +552,66 @@ class turtlebot3_dwa(Node):
         # Publish the goal pose marker
         self.goal_pose_publisher.publish(goal_marker)
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+    def publish_marker_array(self, obstacles):
+        # Create a MarkerArray message
+        marker_array = MarkerArray()
+
+        # Iterate through the list of obstacles and create a marker for each
+        for i, obstacle in enumerate(obstacles):
+            marker = Marker()
+            marker.header.frame_id = "odom"  # Use the map frame
+            marker.header.stamp = self.get_clock().now().to_msg()
+            marker.ns = "obstacles"
+            marker.id = i
+            marker.type = Marker.SPHERE  # Represent obstacles as spheres
+            marker.action = Marker.ADD
+
+            # Set the position of the marker to the obstacle's global coordinates
+            marker.pose.position.x = obstacle[0]
+            marker.pose.position.y = obstacle[1]
+            marker.pose.position.z = 0.0  # Assume obstacles are on the ground
+
+            # No orientation is required for spherical markers
+            marker.pose.orientation.x = 0.0
+            marker.pose.orientation.y = 0.0
+            marker.pose.orientation.z = 0.0
+            marker.pose.orientation.w = 1.0
+
+            # Set the scale of the marker (size of the sphere)
+            marker.scale.x = 0.1
+            marker.scale.y = 0.1
+            marker.scale.z = 0.1  # Small height for visualization
+
+            # Set the color of the marker (e.g., red for obstacles)
+            marker.color.r = 0.0
+            marker.color.g = 0.0
+            marker.color.b = 1.0
+            marker.color.a = 0.8  # Semi-transparent
+
+            # Add the marker to the MarkerArray
+            marker_array.markers.append(marker)
+
+        # Publish the MarkerArray message
+        self.marker_publisher.publish(marker_array)
+
+
+
+
+
+    
 
 
 

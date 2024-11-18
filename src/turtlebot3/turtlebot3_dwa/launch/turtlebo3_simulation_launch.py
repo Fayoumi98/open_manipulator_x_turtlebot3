@@ -12,9 +12,9 @@ def generate_launch_description():
     
     # Define the parameters to pass to the nodes
     parameters = {
-        'obstacle_radius': 0.2,  # The radius of obstacles to be considered
+        'obstacle_radius': 0.05,  # The radius of obstacles to be considered
         'kinematics': [0.2, 2.84, 0.5, 3.2, 0.01, 0.1],  # Kinematic parameters for the robot
-        'eval_params': [0.2, 0.3, 0.1, 0.5],  # Evaluation parameters for decision making
+        'eval_params': [0.3, 0.8, 0.3, 0.5],  # Evaluation parameters for decision making
         'velocity_gain': 1.0,  # Gain for controlling robot's velocity
     }
 
@@ -22,7 +22,7 @@ def generate_launch_description():
     turtlebot3_gazebo_launch_path = os.path.join(
         get_package_share_directory('turtlebot3_gazebo'),  # Get package directory
         'launch',  # Specify the launch directory
-        'turtlebot3_dqn_stage4.launch.py'  # Launch file for turtlebot3_gazebo with DQN in stage 4
+        'turtlebot3_dqn_stage3.launch.py'  # Launch file for turtlebot3_gazebo with DQN in stage 4
     )
 
     # Include the turtlebot3_gazebo launch file in the launch description

@@ -24,7 +24,7 @@ class turtlebot3_AStarPlanner(Node):
 
         # Hardcoded goal position in world coordinates (example: x=1.0, y=1.0)
         self.start_point = (0.0, 0.0)
-        self.goal_world = (5.0, 4.0)  # Goal in world coordinates
+        self.goal_world = (2.4, 1.8)  # Goal in world coordinates
         self.goal = None  # To store goal in grid coordinates
 
         # Subscribers
@@ -64,7 +64,7 @@ class turtlebot3_AStarPlanner(Node):
         if self.start_flag:
             self.goal = self.world_to_grid(*self.goal_world)  # Convert goal to grid
             self.plan_path()
-            #self.plot_grid()
+            self.plot_grid()
 
 
 
@@ -224,10 +224,10 @@ class turtlebot3_AStarPlanner(Node):
         cmap = plt.cm.binary  # 'binary' colormap for black and white
 
         # Resize the map to a 300x300 grid if it's not already
-        grid_resized = np.resize(self.map, (300, 300))  # Resize map to 300x300 grid
+        grid_resized = np.resize(self.map, (110, 110))  # Resize map to 300x300 grid
 
         # Plot the grid map (obstacles are black, free space is white)
-        plt.imshow(grid_resized, cmap=cmap, origin='lower', extent=[0, 300, 0, 300])
+        plt.imshow(grid_resized, cmap=cmap, origin='lower', extent=[0, 110, 0, 110])
 
         # Plot the start and goal positions
         plt.plot(start[1], start[0], 'go', markersize=10, label="Start")  # Green dot for start
@@ -244,8 +244,8 @@ class turtlebot3_AStarPlanner(Node):
         plt.ylabel("Y (Grid)")
 
         # Set grid spacing (background grid size)
-        plt.xticks(np.arange(0, 301, 10))  # Set x-axis ticks with 10 unit spacing
-        plt.yticks(np.arange(0, 301, 10))  # Set y-axis ticks with 10 unit spacing
+        plt.xticks(np.arange(0, 111, 10))  # Set x-axis ticks with 10 unit spacing
+        plt.yticks(np.arange(0, 111, 10))  # Set y-axis ticks with 10 unit spacing
 
         # Show the legend in the top-left corner
         plt.legend(loc='upper left')

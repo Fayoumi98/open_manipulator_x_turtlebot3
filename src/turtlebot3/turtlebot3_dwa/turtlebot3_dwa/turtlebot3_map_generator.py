@@ -69,8 +69,8 @@ class turtlebot3_map_generator(Node):
         
         # Define map properties
         self.resolution = 0.05  # 5 cm per cell
-        self.width = 300        # 300 cells wide
-        self.height = 300       # 300 cells tall
+        self.width = 110        # 110 cells wide
+        self.height = 110       # 110 cells tall
         self.origin_x = 0.0    # Origin x position in world frame
         self.origin_y = 0.0    # Origin y position in world frame
         
@@ -115,7 +115,7 @@ class turtlebot3_map_generator(Node):
 
                 # Check if the obstacle already exists in the map
                 # Tolerance to account for floating point comparison
-                tolerance = 0.5
+                tolerance = 0.001
                 found = False
 
                 # Check if this obstacle is already in the map
@@ -187,44 +187,9 @@ class turtlebot3_map_generator(Node):
         # Store the robot's pose and velocities
         self.pose = [x, y, theta, v, w]
 
-        self.publish_global_map()
+        #self.publish_global_map()
 
         self.publish_grid_map()
-
-
-
-
-
-    def publish_global_map(self):
-        # Create a MarkerArray to store the markers
-        marker_array = MarkerArray()
-
-        # Create a marker for each obstacle in the map
-        for i, obstacle in enumerate(self.map):
-            marker = Marker()
-            marker.header.frame_id = "odom"
-            marker.header.stamp = self.get_clock().now().to_msg()
-            marker.id = i  # Set unique ID for each marker
-            marker.type = Marker.SPHERE
-            marker.action = Marker.ADD
-            marker.pose.position.x = obstacle[0]
-            marker.pose.position.y = obstacle[1]
-            marker.pose.position.z = 0.0
-            marker.scale.x = 0.1  # Size of the sphere (obstacle)
-            marker.scale.y = 0.1
-            marker.scale.z = 0.5
-            marker.color.a = 1.0  # Set opacity
-            marker.color.r = 1.0
-            marker.color.g = 0.0
-            marker.color.b = 0.0
-
-            marker_array.markers.append(marker)
-
-        # Publish the MarkerArray
-        self.global_map_publisher.publish(marker_array)
-
-
-
 
 
 
@@ -234,9 +199,14 @@ class turtlebot3_map_generator(Node):
         # Initialize grid map as free space
         grid = np.zeros((self.width, self.height), dtype=int)  # 0 for free space
 
-        # Mark circular obstacles in the grid
+        # Define the inflation radius in meters
+        inflation_radius = 0.0  # Adjust this value to inflate obstacles
+
+        # Map obstacle poses to grid
         for ob in self.map:
-            self.mark_circular_obstacle(grid, ob[0], ob[1], 0.2)
+            obs_x = ob[0]
+            obs_y = ob[1]
+            self.mark_circular_obstacle(grid, obs_x, obs_y, inflation_radius)
 
         # Create OccupancyGrid message
         grid_msg = OccupancyGrid()
@@ -257,7 +227,9 @@ class turtlebot3_map_generator(Node):
 
         # Publish the grid map
         self.grid_map_publisher.publish(grid_msg)
-        #self.get_logger().info("Published grid map with circular obstacles.")
+        self.get_logger().info("Published grid map with inflated obstacles.")
+
+
 
 
 
