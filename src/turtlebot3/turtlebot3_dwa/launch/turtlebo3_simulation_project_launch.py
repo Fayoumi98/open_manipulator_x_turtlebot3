@@ -14,7 +14,7 @@ def generate_launch_description():
     parameters = {
         'obstacle_radius': 0.2,  # The radius of obstacles to be considered
         'goal_pose': [0.0, 0.0],  # The goal position in x and y coordinates
-        'kinematics': [0.1, 2.84, 0.3, 2.2, 0.01, 0.1],  # Kinematic parameters for the robot
+        'kinematics': [0.22, 2.84, 0.3, 2.2, 0.01, 0.1],  # Kinematic parameters for the robot
         'eval_params': [0.2, 0.3, 0.1, 0.5],  # Evaluation parameters for decision making
         'velocity_gain': 1.0,  # Gain for controlling robot's velocity
     }

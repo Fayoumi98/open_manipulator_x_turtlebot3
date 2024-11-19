@@ -18,6 +18,7 @@ from builtin_interfaces.msg import Duration
 from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from std_msgs.msg import Int32
 from matplotlib.animation import FuncAnimation
+from sensor_msgs.msg import JointState
 
  
 
@@ -51,6 +52,15 @@ class turtlebot3_dwa(Node):
             10  # QoS setting (message queue size)
         )
 
+        # Create a subscription to the 'joint_states' topic
+        self.subscription = self.create_subscription(
+            JointState,  # Message type
+            '/joint_states',  # Topic name
+            self.joint_state_callback,  # Callback function
+            10  # QoS setting (queue size)
+        )
+
+
         # Create publishers to send trajectory markers for visualization
         self.trajectory_marker_publisher = self.create_publisher(MarkerArray, '/trajectory_markers', 10)
 
@@ -58,7 +68,7 @@ class turtlebot3_dwa(Node):
         self.cmd_vel_publisher = self.create_publisher(Twist, 'cmd_vel', 10)
 
         # Set the robot radius (e.g., for collision detection)
-        self.robot_R = 0.15
+        self.robot_R = 0.2
 
         # Initialize time tracking variables for timestamp management
         self.current_time = self.get_clock().now().nanoseconds * 10**-9  # Current time in seconds
@@ -74,7 +84,7 @@ class turtlebot3_dwa(Node):
         self.mapping_state_flag_publisher = self.create_publisher(Int32, '/mapping_state_flag', 10)
 
         # Initialize the robot's pose, including position (x, y), orientation (yaw), and velocity parameters
-        self.pose = []
+        self.pose = [0,0,0,0,0]
 
         # Declare ROS parameters with default values (obstacle radius, goal pose, kinematics, etc.)
         self.declare_parameter('obstacle_radius', 0.3)
@@ -98,16 +108,27 @@ class turtlebot3_dwa(Node):
         self.exploration_done_flag = False
 
         # Current goal
-        self.goal_pose_list = [[0.0, 0.0],[3.0 , 3.0],[2.0 , -2.0],[-3.0 , -3.0],[-0.2, 0.0]]
+        self.goal_pose_list = [[3.2 , 0.0]]
         self.goal_pose = []
         self.goal_pose_idx = 0
+
+        self.v = 0
+        self.omega = 0
         
+        self.trajectory = []
+        self.start = [0.0 , 0.0]
+        self.goal = [3.2 , 0.0]
 
         # Create lists to store velocity profiles for plotting
         self.linear_velocities = []
         self.angular_velocities = []
-        self.time_axis = []
-        self.t = 0
+        self.start_time = self.get_clock().now().nanoseconds* 10**-9
+        self.end_time = None
+        self.total_distance = 0
+
+
+        # Create a timer to periodically run the DWA algorithm
+        self.timer = self.create_timer(0.1, self.run_dwa)  # 0.1 seconds, adjust as needed
 
 
 
@@ -126,18 +147,50 @@ class turtlebot3_dwa(Node):
         x = pose.position.x
         y = pose.position.y
 
+        self.trajectory.append([x, y])
+        
         # Convert quaternion to Euler angles (yaw, pitch, roll)
         self.quat = pose.orientation
         euler = self.quaternion_to_euler(self.quat)
         theta = euler[2]  # Convert from radians to degrees
 
         # Extract linear and angular velocities
-        v = vel.linear.x
-        w = vel.angular.z
+        v = self.v
+        w = self.omega
+
+        prev_x = self.pose[0]
+        prev_y = self.pose[1]
+
+        # Calculate the distance traveled since the last update
+        distance = math.sqrt((x - prev_x) ** 2 + (y - prev_y) ** 2)
+        self.total_distance += distance
+
+        # Log the distance traveled
+        #self.get_logger().info(f"Total distance traveled: {self.total_distance:.2f} meters")
 
         # Store the robot's pose and velocities
         self.pose = [x, y, theta, v, w]
         
+
+
+
+
+
+
+
+    def joint_state_callback(self,msg):
+        wheelbase = 0.14
+        v_l = msg.velocity[0]
+        v_r = msg.velocity[1]
+        self.v = (v_l + v_r) / 2  # Linear velocity
+        self.omega = (v_r - v_l) / wheelbase  # Angular velocity
+        self.get_logger().info(f"Publishing: Linear: {self.v}, Angular: {self.omega}")
+        
+
+
+
+
+    def run_dwa(self):
 
         if(self.goal_pose_idx < len(self.goal_pose_list)):
             # Create a new Twist message
@@ -149,23 +202,32 @@ class turtlebot3_dwa(Node):
             self.publish_marker_array(self.obstacles)
             u, trajDB = self.DynamicWindowApproach()
 
-            if (abs(self.pose[0] - self.goal_pose[0]) > 0.05) and (abs(self.pose[1] - self.goal_pose[1]) > 0.05):
+            # Check if the goal has been reached
+            goal_tolerance = 0.1  # Allowable distance to the goal
+            distance_to_goal = math.sqrt((self.pose[0] - self.goal_pose[0])**2 + (self.pose[1] - self.goal_pose[1])**2)
+
+            if distance_to_goal > goal_tolerance:
+
                 # Set linear velocity (in meters per second)
-                msg.linear.x = float(u[0])*self.velocity_gain
+                msg.linear.x = float(u[0])
 
                 # Set angular velocity (in radians per second)
-                msg.angular.z = float(u[1])*self.velocity_gain
+                msg.angular.z = float(u[1])
 
                 # Log the velocity values
-                #self.get_logger().info(f"Publishing: Linear: {msg.linear.x}, Angular: {msg.angular.z}")
+                self.get_logger().info(f"Publishing: Linear: {msg.linear.x}, Angular: {msg.angular.z}")
+                
+
             else:
                 if(self.goal_pose_idx == (len(self.goal_pose_list))-1):
                     flag = Int32()
                     flag.data = 1
                     self.mapping_state_flag_publisher.publish(flag)
-                    
+                    self.end_time = self.get_clock().now().nanoseconds* 10**-9
                     self.get_logger().info(f"Mapping Done !!!")
 
+                    #self.plot_trajectory()
+                    self.plot_velocity_profiles()
                     #self.plot_velocity_profiles()
 
                 self.goal_pose_idx += 1
@@ -203,11 +265,11 @@ class turtlebot3_dwa(Node):
         dt = (self.get_clock().now().nanoseconds - self.previous_time) * 10**-9
         self.previous_time = self.get_clock().now().nanoseconds  # Update the previous time
         
+        
         # Store the velocities in the lists
         self.linear_velocities.append(self.pose[3])
         self.angular_velocities.append(self.pose[4])
-        self.t += dt
-        self.time_axis.append(self.t)
+
 
         # Calculate Dynamic Window
         # Vs defines the linear velocities (min, max), based on kinematics parameters
@@ -366,11 +428,11 @@ class turtlebot3_dwa(Node):
 
 
 
-
-
-
-    # Callback for LaserScan data to process lidar data
+# Callback for LaserScan data to process lidar data
     def scan_callback(self, msg):
+
+        if self.pose == None:
+            return
         
         # Convert the LaserScan ranges (polar coordinates) into Cartesian coordinates
         ranges = np.array(msg.ranges)
@@ -386,29 +448,29 @@ class turtlebot3_dwa(Node):
         y_coords = ranges * np.sin(angles)
         points = np.vstack((x_coords, y_coords)).T
 
-        # Cluster the points using a simple DBSCAN clustering method
-        clusters, centroids = self.cluster_lidar_data(points)
-
-        # Log cluster and centroid information
-        for i, (cluster, centroid) in enumerate(zip(clusters, centroids)):
-            #self.get_logger().info(f"Cluster {i+1}: Centroid = {centroid}")
-            pass
-        
+        # Initialize a list to store global frame obstacle positions
         obstacle_list = []
 
-        # Assuming 'centroids' is a list of obstacles in local frame
-        for obstacle in centroids:
-            # Check the obstacle condition
-            if abs(obstacle[0]) > 0.1 and abs(obstacle[1]) > 0.1 and abs(obstacle[0]) < 3.0 and abs(obstacle[1]) < 3.0:
-                # Apply the correct transformation equations
-                x_global = self.pose[0] + obstacle[0] * math.cos(self.pose[2]) - obstacle[1] * math.sin(self.pose[2])
-                y_global = self.pose[1] + obstacle[0] * math.sin(self.pose[2]) + obstacle[1] * math.cos(self.pose[2])
+        
 
+        
+        
+        # Transform each point to the global frame
+        for point in points:
+            dist = math.sqrt(point[0]**2 + point[1]**2)
 
-                obstacle_list.append([x_global,y_global])
+            if dist > 0.01 and dist < 1.2:
+                # Apply the transformation from the robot's frame to the global frame
+                x_global = self.pose[0] + point[0] * math.cos(self.pose[2]) - point[1] * math.sin(self.pose[2])
+                y_global = self.pose[1] + point[0] * math.sin(self.pose[2]) + point[1] * math.cos(self.pose[2])
                 
+                # Append the transformed point to the obstacle list
+                obstacle_list.append([x_global, y_global])
 
+        # Update the obstacles list with transformed points
         self.obstacles = obstacle_list
+
+        self.publish_marker_array(self.obstacles)
 
 
 
@@ -570,29 +632,82 @@ class turtlebot3_dwa(Node):
 
 
     def plot_velocity_profiles(self):
-        # Create time axis based on the number of data points
-        time_axis = np.arange(len(self.linear_velocities))
+        # Calculate the total duration in seconds
+        total_duration = self.end_time - self.start_time
 
-        # Create the figure and axis for the plot
-        plt.figure(figsize=(10, 6))
+        self.get_logger().info(f"Total distance traveled: {self.total_distance:.2f} meters , Total time: {total_duration} seconds")
+
+        # Create the time axis in seconds, scaled based on the number of data points
+        time_axis = np.linspace(0.0, total_duration, len(self.linear_velocities))
+
+        # Calculate average linear and angular velocities
+        avg_linear_velocity = np.mean(self.linear_velocities)
+        avg_angular_velocity = np.mean(self.angular_velocities)
+
+        # Create the figure with a larger size for clarity
+        plt.figure(figsize=(12, 8))
+
+        # Common settings for a consistent appearance
+        font_size = 14
+        line_width = 2
 
         # Plot the linear velocity profile
         plt.subplot(2, 1, 1)
-        plt.plot(time_axis, self.linear_velocities, label='Linear Velocity (m/s)', color='blue')
-        plt.xlabel('Time (iterations)')
-        plt.ylabel('Linear Velocity (m/s)')
-        plt.legend()
+        plt.plot(
+            time_axis, 
+            self.linear_velocities, 
+            label='Linear Velocity (m/s)', 
+            color='blue', 
+            linewidth=line_width
+        )
+        plt.axhline(
+            y=avg_linear_velocity, 
+            color='green', 
+            linestyle='--', 
+            label=f'Average: {avg_linear_velocity:.2f} m/s', 
+            linewidth=line_width
+        )
+        plt.xlabel('Time (seconds)', fontsize=font_size)
+        plt.ylabel('Linear Velocity (m/s)', fontsize=font_size)
+        plt.title('Linear Velocity Profile', fontsize=font_size + 2)
+        plt.legend(fontsize=font_size)
+        plt.grid(True, which='both', linestyle='--', linewidth=0.5)
+        plt.tick_params(axis='both', which='major', labelsize=font_size)
 
         # Plot the angular velocity profile
         plt.subplot(2, 1, 2)
-        plt.plot(time_axis, self.angular_velocities, label='Angular Velocity (rad/s)', color='red')
-        plt.xlabel('Time (iterations)')
-        plt.ylabel('Angular Velocity (rad/s)')
-        plt.legend()
+        plt.plot(
+            time_axis, 
+            self.angular_velocities, 
+            label='Angular Velocity (rad/s)', 
+            color='red', 
+            linewidth=line_width
+        )
+        plt.axhline(
+            y=avg_angular_velocity, 
+            color='purple', 
+            linestyle='--', 
+            label=f'Average: {avg_angular_velocity:.2f} rad/s', 
+            linewidth=line_width
+        )
+        plt.xlabel('Time (seconds)', fontsize=font_size)
+        plt.ylabel('Angular Velocity (rad/s)', fontsize=font_size)
+        plt.title('Angular Velocity Profile', fontsize=font_size + 2)
+        plt.legend(fontsize=font_size)
+        plt.grid(True, which='both', linestyle='--', linewidth=0.5)
+        plt.tick_params(axis='both', which='major', labelsize=font_size)
 
-        # Display the plot
+        # Adjust layout and save the figure
         plt.tight_layout()
+        plt.savefig("velocity_profiles.png", dpi=300, bbox_inches='tight')
         plt.show()
+
+        # Adjust layout and save the figure
+        plt.tight_layout()
+        plt.savefig("velocity_profiles.png", dpi=300, bbox_inches='tight')
+        plt.show()
+
+
 
 
 
@@ -620,6 +735,79 @@ class turtlebot3_dwa(Node):
 
         # Publish the goal pose marker
         self.goal_pose_publisher.publish(goal_marker)
+
+
+
+
+
+
+    def plot_trajectory(self):
+        """
+        Plots the obstacles, start, goal positions, and the trajectory of the robot
+
+        Args:
+        - obstacles: List of tuples [(x1, y1), (x2, y2), ...] representing obstacle positions.
+        - start: Tuple (x, y) representing the start position of the robot.
+        - goal: Tuple (x, y) representing the goal position of the robot.
+        - trajectory: List of tuples [(x1, y1), (x2, y2), ...] representing the robot's trajectory.
+        """
+        start = self.start
+        goal = self.goal
+        trajectory = self.trajectory
+        obstacles = self.obstacles
+        
+        # Convert obstacles, trajectory, start, and goal to numpy arrays for easy plotting
+        obstacles = np.array(self.obstacles)
+        trajectory = np.array(trajectory)
+
+        # Create the plot
+        fig, ax = plt.subplots(figsize=(10, 8))  # Larger figure size for a clearer view
+
+        # Plot obstacles
+        ax.scatter(obstacles[:, 0], obstacles[:, 1], color='#D32F2F', label="Obstacles", marker='x', s=100, linewidths=2)
+
+        # Plot start and goal
+        ax.scatter(start[0], start[1], color='#388E3C', label="Start", marker='o', s=200, edgecolors='black', linewidths=2)
+        ax.scatter(goal[0], goal[1], color='#1976D2', label="Goal", marker='o', s=200, edgecolors='black', linewidths=2)
+
+        # Plot trajectory
+        ax.plot(trajectory[:, 0], trajectory[:, 1], color='#512DA8', label="Trajectory", linewidth=2.5, linestyle='-', marker='.', markersize=5)
+
+        # Customizing grid and axis
+        ax.grid(True, linestyle='--', color='gray', alpha=0.7)  # Subtle grid lines
+        ax.set_aspect('equal', 'box')  # Equal scaling for x and y axes
+
+        # Titles and Labels
+        ax.set_title("Robot Path Planning", fontsize=20, fontweight='bold', family='serif')
+        ax.set_xlabel("X Position (m)", fontsize=14, family='serif')
+        ax.set_ylabel("Y Position (m)", fontsize=14, family='serif')
+        
+        # Customize tick marks
+        ax.tick_params(axis='both', which='major', labelsize=12)
+
+        # Annotations for start, goal, and obstacles for better clarity
+        ax.annotate("Start", (start[0], start[1]), textcoords="offset points", xytext=(0, 10), ha='center', fontsize=12, family='serif', fontweight='bold')
+        ax.annotate("Goal", (goal[0], goal[1]), textcoords="offset points", xytext=(0, 10), ha='center', fontsize=12, family='serif', fontweight='bold')
+
+        # Add obstacle annotations
+        for i, (ox, oy) in enumerate(obstacles):
+            ax.annotate(f"Obstacle {i+1}", (ox, oy), textcoords="offset points", xytext=(0, 10), ha='center', fontsize=12, family='serif', fontweight='bold')
+
+        # Add legend with improved formatting
+        ax.legend(fontsize=14, loc='upper left', frameon=False, handletextpad=2)
+
+        # Adding extra margin space for clarity
+        ax.margins(0.05)
+
+        # Display the plot
+        plt.tight_layout()
+
+        plt.savefig("robot_trajectory.png", dpi=300, bbox_inches='tight')
+
+        plt.show()
+
+
+
 
 
 

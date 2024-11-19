@@ -9,54 +9,33 @@ from launch.actions import DeclareLaunchArgument
 
 
 def generate_launch_description():
-
-    # Define the parameters here
-    parameters = {
-        'obstacle_radius': 0.3,
-        'goal_pose': [0.0, 0.0],
-        'kinematics': [0.1, 1.84, 0.5, 3.2, 0.01, 0.1],
-        'eval_params': [0.2, 0.5, 0.4, 0.5],
-        'velocity_gain': 10.0,
-    }
     
+    # Define the parameters to pass to the nodes
+    parameters = {
+        'obstacle_radius': 0.3,  # The radius of obstacles to be considered
+        'kinematics': [0.22, 2.84, 0.5, 3.2, 0.01, 0.1],  # Kinematic parameters for the robot
+        'eval_params': [0.4388, 0.5612, 1.0, 0.5],  # Evaluation parameters for decision making
+        'velocity_gain': 1.0,  # Gain for controlling robot's velocity
+    }
 
-    # Declare parameters with default values
-    DeclareLaunchArgument('obstacle_radius', default_value='0.3', description='Radius of obstacles for clustering'),
-    DeclareLaunchArgument('goal_pose', default_value='[0.0, 0.0]', description='Goal Pose [x, y]'),
-    DeclareLaunchArgument('kinematics', default_value='[0.1, 1.84, 0.5, 3.2, 0.01, 0.1]', description='Kinematic parameters [linear vel, angular vel, linear accel, angular accel, linear increment, angular increment]'),
-    DeclareLaunchArgument('eval_params', default_value='[0.2, 0.5, 0.4, 0.5]', description='Evaluation Parameters for DWA [heading, distance, velocity, prediction time]'),
-    DeclareLaunchArgument('velocity_gain', default_value='10.0', description='Gain factor for velocity'),
 
-    # Get the path to the turtlebot3_gazebo launch file
-    turtlebot3_gazebo_launch_path = os.path.join(
-        get_package_share_directory('turtlebot3_gazebo'),
-        'launch',
-        'turtlebot3_dqn_stage4.launch.py'
-    )
-
-    # Launch turtlebot3_gazebo with DQN in stage 4
-    gazebo_launch = IncludeLaunchDescription(
-        PythonLaunchDescriptionSource(turtlebot3_gazebo_launch_path)
-    )
-
-    # Launch RViz2 with a specified configuration file
+    # Launch RViz2 with a specified configuration file for visualization
     rviz2 = Node(
-        package='rviz2',
-        executable='rviz2',
-        name='rviz2',
-        output='screen',
-        arguments=['-d', os.path.join(get_package_share_directory('turtlebot3_dwa'), 'config', 'default.rviz')]
+        package='rviz2',  # ROS package for RViz
+        executable='rviz2',  # RViz executable
+        name='rviz2',  # Name of the node
+        output='screen',  # Output logs to the screen
+        arguments=['-d', os.path.join(get_package_share_directory('turtlebot3_dwa'), 'config', 'default.rviz')]  # RViz configuration file
     )
 
-    # Run the turtlebot3_dwa node
+    # Run the turtlebot3_dwa node with the parameters defined earlier
     turtlebot3_dwa = Node(
-        package='turtlebot3_dwa',
-        executable='turtlebot3_dwa',
-        name='turtlebot3_dwa',
-        output='screen',
-        parameters=[
+        package='turtlebot3_dwa',  # ROS package for DWA algorithm
+        executable='turtlebot3_dwa',  # Executable for the DWA algorithm
+        name='turtlebot3_dwa',  # Node name
+        output='screen',  # Output logs to the screen
+        parameters=[  # Pass the defined parameters to the node
                 {'obstacle_radius': parameters['obstacle_radius'], 
-                 'goal_pose': parameters['goal_pose'], 
                  'kinematics': parameters['kinematics'], 
                  'eval_params': parameters['eval_params'], 
                  'velocity_gain': parameters['velocity_gain']
@@ -64,9 +43,20 @@ def generate_launch_description():
             ],
     )
 
-    return LaunchDescription([
-        gazebo_launch,
-        rviz2,
-        turtlebot3_dwa,
-    ])
+    # Run the turtlebot3_dwa node with the parameters defined earlier
+    turtlebot3_map_generator = Node(
+        package='turtlebot3_dwa',  # ROS package for DWA algorithm
+        executable='turtlebot3_map_generator',  # Executable for the DWA algorithm
+        name='turtlebot3_map_generator',  # Node name
+        output='screen',  # Output logs to the screen
+    )
 
+
+    
+
+    # Return a LaunchDescription containing all the nodes to launch
+    return LaunchDescription([
+        rviz2,  # Launch RViz2 for visualization
+        turtlebot3_dwa,  # Launch the turtlebot3 DWA node
+        turtlebot3_map_generator, # Launch the turtlebot3 map generator node
+    ])
