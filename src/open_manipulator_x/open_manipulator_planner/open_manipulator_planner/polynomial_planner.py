@@ -20,7 +20,7 @@ class PolynomialPlanner(Node):
 
         # Time and polynomial parameters
         self.t0 = 0          # Start time
-        self.tf = 10         # End time
+        self.tf = 5         # End time
         self.dt = (self.tf - self.t0) / 100  # Planning Timestep
 
         self.current_joint_states = [0.0] * 5  # Initial joint states
@@ -87,7 +87,7 @@ class PolynomialPlanner(Node):
 
         request = SetJointPosition.Request()
         request.planning_group = 'open_manipulator_x'
-        request.joint_position.joint_name = ['joint_1', 'joint_2', 'joint_3', 'joint_4', 'joint_5']
+        request.joint_position.joint_name = ['joint_1', 'joint_2', 'joint_3', 'joint_4']
         request.joint_position.position = [traj[-1] for traj in trajectories]  # Final positions of the joints
         request.path_time = float(self.tf)  # Time to execute the trajectory
 
