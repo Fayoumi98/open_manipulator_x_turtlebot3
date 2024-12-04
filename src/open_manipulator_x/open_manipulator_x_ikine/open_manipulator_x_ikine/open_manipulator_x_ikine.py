@@ -7,6 +7,12 @@ from scipy.optimize import minimize
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from lxml import etree
+import time
+from std_msgs.msg import String
+from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
+from nav_msgs.msg import Odometry
+from geometry_msgs.msg import Twist
+import math
 
 
 '''
@@ -25,13 +31,23 @@ pose:
     x: 0.0
     y: 0.0
     z: 0.0
-    w: 1.0'
+    w: 1.0'a
+
 
 '''
 
 class open_manipulator_x_ikine(Node):
     def __init__(self):
         super().__init__('open_manipulator_x_ikine')
+
+
+        # Define a QoS profile for laser scan subscription
+        qos_profile = QoSProfile(
+            reliability=ReliabilityPolicy.BEST_EFFORT,  # Best effort reliability, no guarantee of message delivery
+            history=HistoryPolicy.KEEP_LAST,  # Keep the last n messages in the history
+            depth=10  # Set the queue depth to 10 messages for the subscription
+        )
+
 
         self.subscription = self.create_subscription(
             PoseStamped,
@@ -40,12 +56,96 @@ class open_manipulator_x_ikine(Node):
             10
         )
 
-        self.angles_publisher = self.create_publisher(Float64MultiArray, '/goal_joint_angles', 10)
 
+        # Create a subscription to receive odometry data from the 'odom' topic
+        self.subscription = self.create_subscription(
+            Odometry,  # Message type for odometry data
+            'odom',  # Topic name for robot odometry
+            self.odom_callback,  # Callback function to process the odometry data
+            qos_profile  # QoS setting (message queue size)
+        )
+
+
+        self.pose = []
+        # Publisher for sending velocity commands to the robot
+        self.cmd_vel_publisher = self.create_publisher(Twist, 'cmd_vel', 10)
+
+
+        self.angles_publisher = self.create_publisher(Float64MultiArray, '/goal_joint_angles', 10)
+        self.gripper_action_publisher = self.create_publisher(String, '/gripper_action', 10)
         # Parse URDF to get joint and link information
         self.joints = self.parse_urdf('/home/fayo/open_manipulator_x_turtlebot3/src/open_manipulator_x/open_manipulator_x_description/urdf/open_manipulator_x_robot.urdf.xacro')
         self.relevant_joints = self.joints[1:6]  # Focus on joints 2 to 6
         self.num_joints = len(self.relevant_joints)
+
+
+        # Define Source and Destination Positions
+        self.source_positions = self.define_source_positions()
+        self.destination_positions = self.define_destination_positions()
+        # build jenga tower once initialized 
+        self.build_jenga_tower()
+
+
+    
+
+
+
+
+
+    # Callback for Odometry data to update robot's pose
+    def odom_callback(self, msg):
+        
+        
+
+        # Extract robot pose and velocity from Odometry message
+        pose = msg.pose.pose
+        vel = msg.twist.twist
+        
+        # Extract x, y coordinates from the pose
+        x = pose.position.x
+        y = pose.position.y
+
+        # Convert quaternion to Euler angles (yaw, pitch, roll)
+        self.quat = pose.orientation
+        euler = self.quaternion_to_euler(self.quat)
+        theta = euler[2]  # Convert from radians to degrees
+
+    
+        # Store the robot's pose and velocities
+        self.pose = [x, y, theta]
+        
+
+
+
+
+
+    # Helper function to convert quaternion to Euler angles (roll, pitch, yaw)
+    def quaternion_to_euler(self, quat):
+        # Extract the x, y, z, w components of the quaternion
+        x, y, z, w = quat.x, quat.y, quat.z, quat.w
+
+        # Calculate roll (rotation around the X-axis)
+        sinr_cosp = 2 * (w * x + y * z)  # Sine of half the roll angle
+        cosr_cosp = 1 - 2 * (x * x + y * y)  # Cosine of half the roll angle
+        roll = math.atan2(sinr_cosp, cosr_cosp)  # Compute the roll angle using atan2
+
+        # Calculate pitch (rotation around the Y-axis)
+        sinp = 2 * (w * y - z * x)  # Sine of half the pitch angle
+        pitch = math.asin(sinp) if abs(sinp) <= 1 else math.copysign(math.pi / 2, sinp)  # Pitch is limited to [-pi/2, pi/2] range
+
+        # Calculate yaw (rotation around the Z-axis)
+        siny_cosp = 2 * (w * z + x * y)  # Sine of half the yaw angle
+        cosy_cosp = 1 - 2 * (y * y + z * z)  # Cosine of half the yaw angle
+        yaw = math.atan2(siny_cosp, cosy_cosp)  # Compute the yaw angle using atan2
+
+        # Return the roll, pitch, and yaw angles
+        return roll, pitch, yaw
+
+
+
+
+
+
 
     def parse_urdf(self, urdf_path):
         with open(urdf_path, 'r') as file:
@@ -74,22 +174,40 @@ class open_manipulator_x_ikine(Node):
             })
         return joints
 
+
+
+
+
+
+    
     def goal_pose_callback(self, msg):
+        """
+        Callback to process the desired end-effector pose with orientation parallel to the XY plane.
+        """
+        # Extract position (x, y, z)
         x = msg.pose.position.x
         y = msg.pose.position.y
         z = msg.pose.position.z
-
         target_position = np.array([x, y, z])
 
+        # Set orientation parallel to the XY plane
+        roll = 0.0      # No rotation around the X-axis
+        pitch = 0.0  # 90 degrees to align parallel to the XY plane
+        yaw = 0.0       # No rotation around the Z-axis
+
+        # Combine target position and orientation (roll, pitch, yaw)
+        target_pose = np.array([x, y, z, roll, pitch, yaw])
+
         try:
-            joint_angles = self.calculate_inverse_kinematics(target_position)
+            # Calculate inverse kinematics for the target pose
+            joint_angles = self.calculate_inverse_kinematics(target_pose)
             self.get_logger().info(f"Calculated joint angles: {joint_angles}")
 
+            # Publish the calculated joint angles
             angles_msg = Float64MultiArray()
             angles_msg.data = [float(angle) for angle in joint_angles]
             self.angles_publisher.publish(angles_msg)
 
-            #self.animate_manipulator(joint_angles, target_position)
         except ValueError as e:
             self.get_logger().error(f"Error in inverse kinematics: {e}")
 
@@ -168,11 +286,6 @@ class open_manipulator_x_ikine(Node):
             t = t @ joint_transform
             transforms.append(t)
 
-        # Debugging: Print all transforms
-        for i, transform in enumerate(transforms):
-            print(f"Transform for Joint {i + 1}: \n{transform}\n")
-        print(f"End-effector position: {transforms[-1][:3, 3]}")
-
         return transforms
 
     
@@ -182,16 +295,52 @@ class open_manipulator_x_ikine(Node):
 
 
 
-    def calculate_inverse_kinematics(self, target_position):
+
+    def calculate_inverse_kinematics(self, target_pose):
+        """
+        Solve for the inverse kinematics given a target pose (position and orientation).
+        target_pose: [x, y, z, roll, pitch, yaw]
+        """
+        target_position = np.array(target_pose[:3])  # Extract position (x, y, z)
+        rpy = target_pose[3:]  # Extract roll, pitch, yaw
+
+        # Convert RPY to a rotation matrix
+        rx = np.array([
+            [1, 0, 0],
+            [0, np.cos(rpy[0]), -np.sin(rpy[0])],
+            [0, np.sin(rpy[0]), np.cos(rpy[0])]
+        ])
+        ry = np.array([
+            [np.cos(rpy[1]), 0, np.sin(rpy[1])],
+            [0, 1, 0],
+            [-np.sin(rpy[1]), 0, np.cos(rpy[1])]
+        ])
+        rz = np.array([
+            [np.cos(rpy[2]), -np.sin(rpy[2]), 0],
+            [np.sin(rpy[2]), np.cos(rpy[2]), 0],
+            [0, 0, 1]
+        ])
+        target_orientation = rz @ ry @ rx  # Combine rotations
+
         def objective_function(joint_angles):
-            # Calculate the forward kinematics and compute the distance to the target position
+            # Forward kinematics to get the current end-effector pose
             transforms = self.calculate_forward_kinematics(joint_angles)
-            end_effector_position = transforms[-1][:3, 3]
-            return np.linalg.norm(end_effector_position - target_position)
+            fk_position = transforms[-1][:3, 3]  # Extract position
+            fk_orientation = transforms[-1][:3, :3]  # Extract rotation matrix
 
-        initial_guess = [0.1] * self.num_joints  # Start with a small non-zero initial guess
+            # Position error
+            position_error = np.linalg.norm(fk_position - target_position)
 
-        # Define joint limits for each joint
+            # Orientation error using Frobenius norm
+            orientation_error = np.linalg.norm(fk_orientation - target_orientation, ord='fro')
+
+            # Combine errors
+            return position_error + orientation_error
+
+        # Initial guess for joint angles
+        initial_guess = [0.0] * self.num_joints
+
+        # Joint limits
         joint_limits = [
             (-2.827, 2.827),  # Joint 1
             (-1.791, 1.571),  # Joint 2
@@ -199,26 +348,22 @@ class open_manipulator_x_ikine(Node):
             (-1.791, 2.042),  # Joint 4
             (0.0, 0.05)       # Gripper (prismatic joint)
         ]
-
-        # Bounds for the optimizer
         bounds = tuple(joint_limits)
 
-        # Minimize the objective function to find the best joint angles
+        # Solve IK
         result = minimize(
             objective_function,
             initial_guess,
             bounds=bounds,
-            method='trust-constr',  # Use Trust-Constr optimizer
-            options={
-                'verbose': 3,  # Enable detailed output
-                'xtol': 1e-6,  # Tolerance for termination
-            }
+            method='SLSQP',
+            options={'ftol': 1e-6, 'disp': False}
         )
 
         if result.success:
-            return result.x
+            return result.x  # Joint angles
         else:
             raise ValueError(f"Inverse kinematics solution not found: {result.message}")
+
 
 
 
@@ -237,6 +382,10 @@ class open_manipulator_x_ikine(Node):
             ax.quiver(*origin, *y_axis, color='g')
             ax.quiver(*origin, *z_axis, color='b')
             ax.text(*origin, f'Joint {i + 1}', fontsize=8)
+
+
+
+
 
     def animate_manipulator(self, joint_angles, target_position):
         transforms = self.calculate_forward_kinematics(joint_angles)
@@ -264,6 +413,199 @@ class open_manipulator_x_ikine(Node):
 
 
 
+
+
+
+
+    def define_source_positions(self):
+        """
+        Define positions for the source blocks arranged in a pyramid shape,
+        where picking starts from the center of the pyramid and proceeds outward.
+        """
+        x_start = 0.0  # Center X-coordinate for the source
+        y_start = 0.0   # Y-coordinate (fixed for all blocks)
+        z_start = 0.33  # Height of the source table
+        roll = 0.0      # No rotation around the X-axis
+        pitch = -np.pi / 2  # 90 degrees to align parallel to the XY plane
+        yaw = 0.0       # No rotation around the Z-axis
+
+        block_length = 0.044  # Length of a block
+        block_width = 0.05    # Width of a block
+        block_height = 0.017  # Height of a block
+
+        num_blocks_per_row = 4  # Initial number of blocks in the base row
+        positions = []
+
+
+        num_blocks_per_layer = 4  # Initial number of blocks in the base layer
+
+        for layer in range(2):  # Start from the bottom-most row)
+            for i in range(5):  # Decrease blocks per layer as we go up
+                x_offset = x_start + i * block_length  # Position blocks in the X-direction
+                y_offset = y_start  # Y remains constant for all blocks
+
+                # Add position and orientation for each block
+                positions.append((x_offset, y_offset, z_start, roll, pitch, yaw))
+            z_start += block_height
+        return positions
+
+
+
+
+
+    def define_destination_positions(self):
+        """
+        Define positions for the destination blocks arranged in a pyramid shape.
+        """
+        x_base = 0.0  # Base X-coordinate of the tower
+        y_base = 0.10  # Base Y-coordinate of the tower
+        z_base = 0.295  # Base height of the tower (table or ground)
+
+        block_length = 0.05  # Length of a block
+        block_width = 0.05    # Width of a block
+        block_height = 0.017  # Height of a block
+
+        roll = np.pi / 2  # Align blocks perpendicular to the XY plane
+        pitch = 0.0       # No rotation around the Y-axis
+        yaw = 0.0
+        positions = []
+
+        num_blocks_per_layer = 4  # Initial number of blocks in the base layer
+
+        for layer in range(num_blocks_per_layer):  # Number of layers
+            # Adjust the starting Y-coordinate to center each layer
+            y_start = y_base + (layer * block_length / 2)
+            
+            for i in range(num_blocks_per_layer - layer):  # Decrease blocks per layer
+                x_offset = x_base
+                y_offset = y_start + i * block_length  # Position blocks in the Y-direction
+
+                # Add position and orientation for the current block
+                positions.append((x_offset, y_offset, z_base - layer * block_height, roll, pitch, yaw))
+
+        return positions
+
+
+
+
+
+    def build_jenga_tower(self):
+        """
+        Build the Jenga tower by moving blocks from the source to the destination.
+        """
+        for i, dest in enumerate(self.destination_positions):
+            # Ensure we have enough source blocks
+            if i >= len(self.source_positions):
+                self.get_logger().error("Not enough blocks in the source!")
+                break
+
+            source = self.source_positions[i]
+            self.move_block(source, dest)
+
+
+
+
+
+
+
+    def move_to_position(self,target_position):
+        try:
+            joint_angles = self.calculate_inverse_kinematics(target_position)
+            self.get_logger().info(f"Calculated joint angles: {joint_angles}")
+
+            angles_msg = Float64MultiArray()
+            angles_msg.data = [float(angle) for angle in joint_angles]
+            self.angles_publisher.publish(angles_msg)
+            
+        except ValueError as e:
+            self.get_logger().error(f"Error in inverse kinematics: {e}")
+
+
+
+
+
+
+    def gripper_action(self, action):
+        """
+        Publish a gripper action (e.g., 'open' or 'close').
+        """
+        if action not in ['open', 'close']:
+            self.get_logger().error(f"Invalid action: {action}")
+            return
+
+        msg = String()
+        msg.data = action
+        self.gripper_action_publisher.publish(msg)
+        self.get_logger().info(f"Published gripper action: {action}")
+
+        time.sleep(5.0)
+
+
+
+
+
+
+
+    def move_block(self, source, destination):
+        """
+        Move a block from the source to the destination.
+        """
+        # Extract orientation components
+        Sroll, Spitch, Syaw = source[3:]
+        Droll, Dpitch, Dyaw = destination[3:]
+
+        # Define above-source and above-destination positions
+        above_source = (source[0], source[1], source[2] - 0.07, Sroll, Spitch, Syaw)
+        above_destination = (destination[0], destination[1], destination[2] - 0.07, Droll, Dpitch, Dyaw)
+
+        # Move to above the source position
+        self.move_to_position(above_source)
+        time.sleep(3.0)
+        # Move to the source position
+        self.move_to_position(source)
+        time.sleep(3.0)
+        # Pick the block
+        self.gripper_action("close")
+        time.sleep(1.0)
+        # Move back above the source position
+        self.move_to_position(above_source)
+        time.sleep(2.0)
+        # Move to above the destination position
+        self.move_to_position(above_destination)
+        time.sleep(3.0)
+        # Move to the destination position
+        self.move_to_position(destination)
+        time.sleep(3.0)
+        # Release the block
+        self.gripper_action("open")
+        time.sleep(1.0)
+        # Move back above the destination position
+        self.move_to_position(above_destination)
+        time.sleep(3.0)
+
+
+
+
+
+    def move_to_position(self, pose):
+        """
+        Move the manipulator to a specific pose using IK.
+        pose: [x, y, z, roll, pitch, yaw]
+        """
+        try:
+            # Solve inverse kinematics
+            joint_angles = self.calculate_inverse_kinematics(pose)
+            self.get_logger().info(f"Moving to pose {pose[:3]} with angles {joint_angles}")
+
+            # Publish the joint angles
+            angles_msg = Float64MultiArray()
+            angles_msg.data = [float(angle) for angle in joint_angles]
+            self.angles_publisher.publish(angles_msg)
+        except ValueError as e:
+            self.get_logger().error(f"Failed to move to pose {pose[:3]}: {e}")
+
+    
+    
 
 
 

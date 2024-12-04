@@ -40,8 +40,8 @@ class turtlebot3_controller_pure_pursuit(Node):
 
         # Parameters for the Pure Pursuit algorithm
         self.lookahead_distance = 0.5  # Distance to look ahead along the path
-        self.max_linear_velocity = 0.22  # Maximum linear velocity (m/s)
-        self.max_angular_velocity = 1.84  # Maximum angular velocity (rad/s)
+        self.max_linear_velocity = 0.1  # Maximum linear velocity (m/s)
+        self.max_angular_velocity = 0.3  # Maximum angular velocity (rad/s)
 
         # Path waypoints (example path)
         self.path = []

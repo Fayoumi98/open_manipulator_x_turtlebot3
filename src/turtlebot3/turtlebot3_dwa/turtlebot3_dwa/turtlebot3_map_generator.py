@@ -20,7 +20,8 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from std_msgs.msg import Int32
 from nav_msgs.msg import OccupancyGrid
 from std_msgs.msg import Header
-
+from scipy.ndimage import label
+from scipy.ndimage.measurements import find_objects
 
  
 
@@ -69,8 +70,8 @@ class turtlebot3_map_generator(Node):
         
         # Define map properties
         self.resolution = 0.05  # 5 cm per cell
-        self.width = 110        # 110 cells wide
-        self.height = 110       # 110 cells tall
+        self.width = 300        # 110 cells wide
+        self.height = 300         # 110 cells tall
         self.origin_x = 0.0    # Origin x position in world frame
         self.origin_y = 0.0    # Origin y position in world frame
         
@@ -200,13 +201,16 @@ class turtlebot3_map_generator(Node):
         grid = np.zeros((self.width, self.height), dtype=int)  # 0 for free space
 
         # Define the inflation radius in meters
-        inflation_radius = 0.0  # Adjust this value to inflate obstacles
+        inflation_radius = 0.05  # Adjust this value to inflate obstacles
 
         # Map obstacle poses to grid
         for ob in self.map:
             obs_x = ob[0]
             obs_y = ob[1]
             self.mark_circular_obstacle(grid, obs_x, obs_y, inflation_radius)
+
+        # Optimization step: Post-process the map to create rectangular obstacles
+        optimized_grid = self.optimize_grid(grid)
 
         # Create OccupancyGrid message
         grid_msg = OccupancyGrid()
@@ -222,14 +226,38 @@ class turtlebot3_map_generator(Node):
         grid_msg.info.origin.position.y = -self.height * self.resolution / 2
         grid_msg.info.origin.orientation.w = 1.0
 
-        # Flatten grid to a 1D list
-        grid_msg.data = grid.flatten().tolist()
+        # Flatten optimized grid to a 1D list
+        grid_msg.data = optimized_grid.flatten().tolist()
 
         # Publish the grid map
         self.grid_map_publisher.publish(grid_msg)
-        self.get_logger().info("Published grid map with inflated obstacles.")
+        self.get_logger().info("Published optimized grid map with rectangular obstacles.")
 
 
+
+
+
+    def optimize_grid(self, grid):
+        """
+        Optimize the grid map by replacing clusters with bounding rectangles.
+        """
+        # Label connected components in the grid
+        labeled_grid, num_features = label(grid)
+
+        # Initialize an empty grid for the optimized result
+        optimized_grid = np.zeros_like(grid)
+
+        # Iterate over each labeled region
+        for i in range(1, num_features + 1):
+            # Get the bounding box for the region
+            slice_x, slice_y = find_objects(labeled_grid == i)[0]
+            start_x, end_x = slice_x.start, slice_x.stop
+            start_y, end_y = slice_y.start, slice_y.stop
+
+            # Fill the bounding rectangle in the optimized grid
+            optimized_grid[start_x:end_x, start_y:end_y] = 100  # Mark as occupied
+
+        return optimized_grid
 
 
 

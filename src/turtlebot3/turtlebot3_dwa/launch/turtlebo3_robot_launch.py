@@ -12,10 +12,10 @@ def generate_launch_description():
 
     # Define the parameters here
     parameters = {
-        'obstacle_radius': 0.01,
-        'kinematics': [0.1, 1.84, 0.5, 3.2, 0.01, 0.1],
-        'eval_params': [0.3, 0.5, 0.2, 0.5],
-        'velocity_gain': 5.0,
+        'obstacle_radius': 0.15,
+        'kinematics': [0.1, 0.3, 0.5, 3.2, 0.01, 0.1],
+        'eval_params': [0.3, 0.5, 0.4, 0.5],
+        'velocity_gain': 1.0,
     }
     
 
@@ -23,7 +23,7 @@ def generate_launch_description():
     DeclareLaunchArgument('obstacle_radius', default_value='0.3', description='Radius of obstacles for clustering'),
     DeclareLaunchArgument('kinematics', default_value='[0.1, 1.84, 0.5, 3.2, 0.01, 0.1]', description='Kinematic parameters [linear vel, angular vel, linear accel, angular accel, linear increment, angular increment]'),
     DeclareLaunchArgument('eval_params', default_value='[0.2, 0.5, 0.4, 0.5]', description='Evaluation Parameters for DWA [heading, distance, velocity, prediction time]'),
-    DeclareLaunchArgument('velocity_gain', default_value='10.0', description='Gain factor for velocity'),
+    DeclareLaunchArgument('velocity_gain', default_value='1.0', description='Gain factor for velocity'),
 
 
 

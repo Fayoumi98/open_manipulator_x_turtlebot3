@@ -9,6 +9,9 @@ from std_msgs.msg import Header
 from rclpy.qos import QoSProfile
 from std_msgs.msg import Int32
 import matplotlib.pyplot as plt
+from scipy.interpolate import CubicSpline
+
+
 
 
 
@@ -23,8 +26,8 @@ class turtlebot3_AStarPlanner(Node):
         self.path = None
 
         # Hardcoded goal position in world coordinates (example: x=1.0, y=1.0)
-        self.start_point = (0.0, 0.0)
-        self.goal_world = (2.4, 1.8)  # Goal in world coordinates
+        self.start_point = [0.0, 0.0]
+        self.goal_world = [4.3,4.3]  # Goal in world coordinates
         self.goal = None  # To store goal in grid coordinates
 
         # Subscribers
@@ -64,7 +67,7 @@ class turtlebot3_AStarPlanner(Node):
         if self.start_flag:
             self.goal = self.world_to_grid(*self.goal_world)  # Convert goal to grid
             self.plan_path()
-            self.plot_grid()
+            #self.plot_grid()
 
 
 
@@ -105,7 +108,6 @@ class turtlebot3_AStarPlanner(Node):
 
 
     def plan_path(self):
-
         if self.map is None or self.start is None or self.goal is None:
             self.get_logger().info("Map, start or goal not set.")
             return
@@ -144,7 +146,8 @@ class turtlebot3_AStarPlanner(Node):
 
         self.start_flag = False
         
-        self.path = self.reconstruct_path(start, goal, parent)
+        raw_path = self.reconstruct_path(start, goal, parent)
+        self.path = self.smooth_path(raw_path)  # Apply smoothing
         self.publish_path(self.path)
 
 
@@ -212,49 +215,64 @@ class turtlebot3_AStarPlanner(Node):
 
 
     def plot_grid(self):
-        start = self.start
+        start = self.start_point
         goal = self.goal
-        path = self.path
+        raw_path = self.reconstruct_path(self.start, self.goal, self.map)  # Original path
+        smoothed_path = self.smooth_path(raw_path)
 
-        # Create a figure for the grid with a white background
+        # Create a figure for the grid
         plt.figure(figsize=(8, 8))
-        plt.gcf().set_facecolor('white')  # Set the background color of the plot to white
+        cmap = plt.cm.binary  # Black and white colormap
+        plt.imshow(self.map, cmap=cmap, origin='lower', extent=[0, self.map.shape[1], 0, self.map.shape[0]])
 
-        # Set the colormap to display obstacles in black and free space in white
-        cmap = plt.cm.binary  # 'binary' colormap for black and white
+        # Plot start and goal
+        plt.plot(start[1], start[0], 'go', markersize=10, label="Start")
+        plt.plot(goal[1], goal[0], 'ro', markersize=10, label="Goal")
 
-        # Resize the map to a 300x300 grid if it's not already
-        grid_resized = np.resize(self.map, (110, 110))  # Resize map to 300x300 grid
+        # Plot raw and smoothed paths
+        if raw_path:
+            raw_x, raw_y = zip(*raw_path)
+            plt.plot(raw_y, raw_x, 'r--', label="Raw Path")  # Dashed red line
 
-        # Plot the grid map (obstacles are black, free space is white)
-        plt.imshow(grid_resized, cmap=cmap, origin='lower', extent=[0, 110, 0, 110])
+        if smoothed_path:
+            smooth_x, smooth_y = zip(*smoothed_path)
+            plt.plot(smooth_y, smooth_x, 'b-', label="Smoothed Path")  # Solid blue line
 
-        # Plot the start and goal positions
-        plt.plot(start[1], start[0], 'go', markersize=10, label="Start")  # Green dot for start
-        plt.plot(goal[1], goal[0], 'ro', markersize=10, label="Goal")    # Red dot for goal
-
-        # Plot the path
-        if path:
-            path_x, path_y = zip(*path)
-            plt.plot(path_y, path_x, 'b-', label="Path")  # Blue line for path
-
-        # Set title and labels
-        plt.title("A* Path Planning")
-        plt.xlabel("X (Grid)")
-        plt.ylabel("Y (Grid)")
-
-        # Set grid spacing (background grid size)
-        plt.xticks(np.arange(0, 111, 10))  # Set x-axis ticks with 10 unit spacing
-        plt.yticks(np.arange(0, 111, 10))  # Set y-axis ticks with 10 unit spacing
-
-        # Show the legend in the top-left corner
-        plt.legend(loc='upper left')
-
-        # Show the grid with black lines
-        plt.grid(True, which='both', color='black', linestyle='-', linewidth=0.5)
-
-        # Display the plot
+        plt.legend()
+        plt.grid(True)
         plt.show()
+
+
+
+
+    def smooth_path(self, path):
+        """
+        Smooths the A* path using cubic spline interpolation.
+        """
+        if len(path) < 3:  # Not enough points to smooth
+            return path
+
+        # Extract x and y coordinates from the path
+        path_x, path_y = zip(*path)
+
+        # Generate a parameter for interpolation
+        t = np.linspace(0, 1, len(path))
+
+        # Create cubic splines for x and y coordinates
+        spline_x = CubicSpline(t, path_x, bc_type='clamped')
+        spline_y = CubicSpline(t, path_y, bc_type='clamped')
+
+        # Generate smooth path points
+        t_smooth = np.linspace(0, 1, len(path) * 5)  # Adjust the resolution factor
+        smooth_x = spline_x(t_smooth)
+        smooth_y = spline_y(t_smooth)
+
+        # Combine smooth x and y into a single path
+        smooth_path = [(x, y) for x, y in zip(smooth_x, smooth_y)]
+        return smooth_path
+
+
+
 
 
 def main(args=None):
