@@ -13,6 +13,8 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import Twist
 import math
+from std_msgs.msg import Float64MultiArray
+
 
 
 '''
@@ -31,7 +33,8 @@ pose:
     x: 0.0
     y: 0.0
     z: 0.0
-    w: 1.0'
+    w: 1.0'a
+
 
 '''
 
@@ -65,6 +68,15 @@ class open_manipulator_x_ikine(Node):
         )
 
 
+        # Create a subscription to receive odometry data from the 'odom' topic
+        self.subscription = self.create_subscription(
+            Float64MultiArray, 
+            '/object_coordinates', 
+            self.define_source_positions,  
+            qos_profile 
+        )
+
+        
         self.pose = []
         # Publisher for sending velocity commands to the robot
         self.cmd_vel_publisher = self.create_publisher(Twist, 'cmd_vel', 10)
@@ -77,13 +89,22 @@ class open_manipulator_x_ikine(Node):
         self.relevant_joints = self.joints[1:6]  # Focus on joints 2 to 6
         self.num_joints = len(self.relevant_joints)
 
+        # Initialize Home position
+        self.move_to_position([0.0,0.0,0.1,0.0,-np.pi/2,0.0])
+        time.sleep(3.0)
 
+        self.start_flag = 0
         # Define Source and Destination Positions
-        self.source_positions = self.define_source_positions()
         self.destination_positions = self.define_destination_positions()
+        self.source_positions = self.define_source_positions()
+
+        
 
         # build jenga tower once initialized 
         self.build_jenga_tower()
+
+
+        
 
 
     
@@ -191,9 +212,9 @@ class open_manipulator_x_ikine(Node):
         target_position = np.array([x, y, z])
 
         # Set orientation parallel to the XY plane
-        roll = 0.0   # No rotation around the X-axis
-        pitch = np.pi / 2  # 90 degrees to align parallel to the XY plane
-        yaw = 0.0    # No rotation around the Z-axis
+        roll = 0.0      # No rotation around the X-axis
+        pitch = 0.0  # 90 degrees to align parallel to the XY plane
+        yaw = 0.0       # No rotation around the Z-axis
 
         # Combine target position and orientation (roll, pitch, yaw)
         target_pose = np.array([x, y, z, roll, pitch, yaw])
@@ -417,65 +438,77 @@ class open_manipulator_x_ikine(Node):
 
 
 
-
-
-
-
     def define_source_positions(self):
         """
-        Define evenly spaced positions for the source blocks.
+        Define positions for the source blocks arranged in a pyramid shape,
+        where picking starts from the center of the pyramid and proceeds outward.
         """
-        x_start = 0.2  # Starting X-coordinate
-        y_start = 0.0  # Starting Y-coordinate
-        z_start = 0.07   # Height of the source table
-        roll = 0.0   # No rotation around the X-axis
-        pitch = np.pi / 2  # 90 degrees to align parallel to the XY plane
-        yaw = 0.0    # No rotation around the Z-axis
+        x_start = 0.05  # Center X-coordinate for the source
+        y_start = 0.0   # Y-coordinate (fixed for all blocks)
+        z_start = 0.275  # Height of the source table
+        roll = 0.0      # No rotation around the X-axis
+        pitch = -np.pi / 2  # 90 degrees to align parallel to the XY plane
+        yaw = 0.0       # No rotation around the Z-axis
 
+        block_length = 0.045  # Length of a block
+        block_width = 0.05    # Width of a block
+        block_height = 0.017  # Height of a block
+
+        num_blocks_per_row = 4  # Initial number of blocks in the base row
         positions = []
-        for i in range(5):  # Number of rows
-            for j in range(3):  # Blocks per row
-                #positions.append((x_start + j * 0.1, y_start + i * 0.05, z_start))
-                positions.append((x_start, y_start, z_start,roll,pitch,yaw))
 
+
+        num_blocks_per_layer = 4  # Initial number of blocks in the base layer
+
+        for layer in range(2):  # Start from the bottom-most row)
+            for i in range(5):  # Decrease blocks per layer as we go up
+                x_offset = x_start + i * block_length  # Position blocks in the X-direction
+                y_offset = y_start  # Y remains constant for all blocks
+
+                # Add position and orientation for each block
+                positions.append((x_offset, y_offset, z_start, roll, pitch, yaw))
+            z_start += block_height
+        
         return positions
-
-
+        
+            
 
 
 
 
 
     def define_destination_positions(self):
+        """
+        Define positions for the destination blocks arranged in a pyramid shape.
+        """
+        x_base = 0.0  # Base X-coordinate of the tower
+        y_base = 0.1  # Base Y-coordinate of the tower
+        z_base = 0.29  # Base height of the tower (table or ground)
 
-            x_base = 0.0  # Base X-coordinate of the tower
-            y_base = 0.2  # Base Y-coordinate of the tower
-            z_base = 0.07  # Base height of the tower (table or ground)
+        block_length = 0.045  # Length of a block
+        block_width = 0.05    # Width of a block
+        block_height = 0.017  # Height of a block
 
+        roll = np.pi / 2  # Align blocks perpendicular to the XY plane
+        pitch = 0.0       # No rotation around the Y-axis
+        yaw = 0.0
+        positions = []
 
-            block_length = 0.075  # Length of a block
-            block_width = 0.04   # Width of a block
-            block_height = 0.015  # Height of a block
+        num_blocks_per_layer = 4  # Initial number of blocks in the base layer
 
-            roll = np.pi / 2  # Align blocks perpendicular to the XY plane
-            pitch = 0.0       # No rotation around the Y-axis
-            yaw = 0.0
-            positions = []
+        for layer in range(num_blocks_per_layer):  # Number of layers
+            # Adjust the starting Y-coordinate to center each layer
+            y_start = y_base + (layer * block_length / 2)
+            
+            for i in range(num_blocks_per_layer - layer):  # Decrease blocks per layer
+                x_offset = x_base
+                y_offset = y_start + i * block_length  # Position blocks in the Y-direction
 
-            num_blocks_per_layer = 4  # Initial number of blocks in the base layer
+                # Add position and orientation for the current block
+                positions.append((x_offset, y_offset, z_base - layer * block_height, roll, pitch, yaw))
 
-            for layer in range(num_blocks_per_layer):  # Number of layers
-                # Adjust the starting Y-coordinate to center each layer
-                y_start = y_base - (layer * block_length / 2)
-                
-                for i in range(num_blocks_per_layer - layer):  # Decrease blocks per layer
-                    x_offset = x_base
-                    y_offset = y_start + i * block_length  # Position blocks in the Y-direction
+        return positions
 
-                    # Add position and orientation for the current block
-                    positions.append((x_offset, y_offset, z_base - layer * block_height, roll, pitch, yaw))
-
-            return positions
 
 
 
@@ -546,33 +579,33 @@ class open_manipulator_x_ikine(Node):
         Droll, Dpitch, Dyaw = destination[3:]
 
         # Define above-source and above-destination positions
-        above_source = (source[0], source[1], source[2] + 0.05, Sroll, Spitch, Syaw)
-        above_destination = (destination[0], destination[1], destination[2] + 0.05, Droll, Dpitch, Dyaw)
+        above_source = (source[0]-0.03, source[1], source[2] - 0.11, Sroll, Spitch, Syaw)
+        above_destination = (destination[0], destination[1], destination[2] - 0.09, Droll, Dpitch, Dyaw)
 
         # Move to above the source position
         self.move_to_position(above_source)
-        time.sleep(8.0)
+        time.sleep(5.0)
         # Move to the source position
         self.move_to_position(source)
-        time.sleep(8.0)
+        time.sleep(5.0)
         # Pick the block
         self.gripper_action("close")
-        time.sleep(4.0)
+        time.sleep(2.0)
         # Move back above the source position
         self.move_to_position(above_source)
-        time.sleep(8.0)
+        time.sleep(5.0)
         # Move to above the destination position
         self.move_to_position(above_destination)
-        time.sleep(8.0)
+        time.sleep(5.0)
         # Move to the destination position
         self.move_to_position(destination)
-        time.sleep(8.0)
+        time.sleep(5.0)
         # Release the block
         self.gripper_action("open")
-        time.sleep(4.0)
+        time.sleep(5.0)
         # Move back above the destination position
         self.move_to_position(above_destination)
-        time.sleep(8.0)
+        time.sleep(5.0)
 
 
 

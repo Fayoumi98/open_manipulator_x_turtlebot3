@@ -21,6 +21,9 @@ setup(
     entry_points={
         'console_scripts': [
         'open_manipulator_x_ikine = open_manipulator_x_ikine.open_manipulator_x_ikine:main',
+        'open_manipulator_x_ikine_pyramid = open_manipulator_x_ikine.open_manipulator_x_ikine_pyramid:main',
+        'open_manipulator_x_ikine_tower = open_manipulator_x_ikine.open_manipulator_x_ikine_tower:main',
+        'open_manipulator_x_ikine_main_task = open_manipulator_x_ikine.open_manipulator_x_ikine_main_task:main',
         ],
     },
 )

@@ -13,7 +13,7 @@ def generate_launch_description():
     # Define the parameters here
     parameters = {
         'obstacle_radius': 0.15,
-        'kinematics': [0.1, 0.3, 0.5, 3.2, 0.01, 0.1],
+        'kinematics': [0.15, 0.5, 0.5, 3.2, 0.01, 0.1],
         'eval_params': [0.3, 0.5, 0.4, 0.5],
         'velocity_gain': 1.0,
     }

@@ -108,7 +108,7 @@ class turtlebot3_dwa(Node):
         self.exploration_done_flag = False
 
         # Current goal
-        self.goal_pose_list = [[3.6, 0.0],[3.6, 3.5],[0.0, 0.0]]
+        self.goal_pose_list = [[3.4, -0.1], [3.4, 3.7], [0.1, 2.8], [1.5,2.0], [0.0 , 0.0]]
         self.goal_pose = []
         self.goal_pose_idx = 0
 

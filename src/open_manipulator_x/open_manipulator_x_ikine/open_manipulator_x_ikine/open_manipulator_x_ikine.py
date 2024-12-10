@@ -13,6 +13,8 @@ from rclpy.qos import QoSProfile, ReliabilityPolicy, HistoryPolicy
 from nav_msgs.msg import Odometry
 from geometry_msgs.msg import Twist
 import math
+from std_msgs.msg import Float64MultiArray
+
 
 
 '''
@@ -31,7 +33,7 @@ pose:
     x: 0.0
     y: 0.0
     z: 0.0
-    w: 1.0'a
+    w: 1.0'
 
 
 '''
@@ -57,15 +59,16 @@ class open_manipulator_x_ikine(Node):
         )
 
 
+
         # Create a subscription to receive odometry data from the 'odom' topic
         self.subscription = self.create_subscription(
-            Odometry,  # Message type for odometry data
-            'odom',  # Topic name for robot odometry
-            self.odom_callback,  # Callback function to process the odometry data
-            qos_profile  # QoS setting (message queue size)
+            Float64MultiArray, 
+            '/object_coordinates', 
+            self.define_source_positions,  
+            qos_profile 
         )
 
-
+        
         self.pose = []
         # Publisher for sending velocity commands to the robot
         self.cmd_vel_publisher = self.create_publisher(Twist, 'cmd_vel', 10)
@@ -78,68 +81,21 @@ class open_manipulator_x_ikine(Node):
         self.relevant_joints = self.joints[1:6]  # Focus on joints 2 to 6
         self.num_joints = len(self.relevant_joints)
 
-
+        self.source_positions = None
+        self.start_flag = 0
         # Define Source and Destination Positions
-        self.source_positions = self.define_source_positions()
         self.destination_positions = self.define_destination_positions()
-        # build jenga tower once initialized 
-        self.build_jenga_tower()
+
+        #self.move_to_position([0.0,0.0,0.2,0.0,np.pi/2,0.0])
+        #time.sleep(3.0)
+
+        
 
 
     
 
 
 
-
-
-    # Callback for Odometry data to update robot's pose
-    def odom_callback(self, msg):
-        
-        
-
-        # Extract robot pose and velocity from Odometry message
-        pose = msg.pose.pose
-        vel = msg.twist.twist
-        
-        # Extract x, y coordinates from the pose
-        x = pose.position.x
-        y = pose.position.y
-
-        # Convert quaternion to Euler angles (yaw, pitch, roll)
-        self.quat = pose.orientation
-        euler = self.quaternion_to_euler(self.quat)
-        theta = euler[2]  # Convert from radians to degrees
-
-    
-        # Store the robot's pose and velocities
-        self.pose = [x, y, theta]
-        
-
-
-
-
-
-    # Helper function to convert quaternion to Euler angles (roll, pitch, yaw)
-    def quaternion_to_euler(self, quat):
-        # Extract the x, y, z, w components of the quaternion
-        x, y, z, w = quat.x, quat.y, quat.z, quat.w
-
-        # Calculate roll (rotation around the X-axis)
-        sinr_cosp = 2 * (w * x + y * z)  # Sine of half the roll angle
-        cosr_cosp = 1 - 2 * (x * x + y * y)  # Cosine of half the roll angle
-        roll = math.atan2(sinr_cosp, cosr_cosp)  # Compute the roll angle using atan2
-
-        # Calculate pitch (rotation around the Y-axis)
-        sinp = 2 * (w * y - z * x)  # Sine of half the pitch angle
-        pitch = math.asin(sinp) if abs(sinp) <= 1 else math.copysign(math.pi / 2, sinp)  # Pitch is limited to [-pi/2, pi/2] range
-
-        # Calculate yaw (rotation around the Z-axis)
-        siny_cosp = 2 * (w * z + x * y)  # Sine of half the yaw angle
-        cosy_cosp = 1 - 2 * (y * y + z * z)  # Cosine of half the yaw angle
-        yaw = math.atan2(siny_cosp, cosy_cosp)  # Compute the yaw angle using atan2
-
-        # Return the roll, pitch, and yaw angles
-        return roll, pitch, yaw
 
 
 
@@ -191,8 +147,8 @@ class open_manipulator_x_ikine(Node):
         target_position = np.array([x, y, z])
 
         # Set orientation parallel to the XY plane
-        roll = 0.0      # No rotation around the X-axis
-        pitch = 0.0  # 90 degrees to align parallel to the XY plane
+        roll = np.pi/2      # No rotation around the X-axis
+        pitch = np.pi/2  # 90 degrees to align parallel to the XY plane
         yaw = 0.0       # No rotation around the Z-axis
 
         # Combine target position and orientation (roll, pitch, yaw)
@@ -202,6 +158,7 @@ class open_manipulator_x_ikine(Node):
             # Calculate inverse kinematics for the target pose
             joint_angles = self.calculate_inverse_kinematics(target_pose)
             self.get_logger().info(f"Calculated joint angles: {joint_angles}")
+            #self.animate_manipulator(joint_angles, target_position)
 
             # Publish the calculated joint angles
             angles_msg = Float64MultiArray()
@@ -417,37 +374,46 @@ class open_manipulator_x_ikine(Node):
 
 
 
-    def define_source_positions(self):
+    def define_source_positions(self,msg):
         """
         Define positions for the source blocks arranged in a pyramid shape,
         where picking starts from the center of the pyramid and proceeds outward.
         """
-        x_start = 0.0  # Center X-coordinate for the source
-        y_start = 0.0   # Y-coordinate (fixed for all blocks)
-        z_start = 0.33  # Height of the source table
-        roll = 0.0      # No rotation around the X-axis
-        pitch = -np.pi / 2  # 90 degrees to align parallel to the XY plane
-        yaw = 0.0       # No rotation around the Z-axis
+        if self .start_flag == 0:
+            data = msg.data
+            x_start = data[0]  # Center X-coordinate for the source
+            y_start = data[1]   # Y-coordinate (fixed for all blocks)
+            z_start = 0.325  # Height of the source table
+            roll = 0.0      # No rotation around the X-axis
+            pitch = -np.pi / 2  # 90 degrees to align parallel to the XY plane
+            yaw = 0.0       # No rotation around the Z-axis
 
-        block_length = 0.044  # Length of a block
-        block_width = 0.05    # Width of a block
-        block_height = 0.017  # Height of a block
+            block_length = 0.05  # Length of a block
+            block_width = 0.05    # Width of a block
+            block_height = 0.017  # Height of a block
 
-        num_blocks_per_row = 4  # Initial number of blocks in the base row
-        positions = []
+            num_blocks_per_row = 4  # Initial number of blocks in the base row
+            positions = []
 
 
-        num_blocks_per_layer = 4  # Initial number of blocks in the base layer
+            num_blocks_per_layer = 4  # Initial number of blocks in the base layer
 
-        for layer in range(2):  # Start from the bottom-most row)
-            for i in range(5):  # Decrease blocks per layer as we go up
-                x_offset = x_start + i * block_length  # Position blocks in the X-direction
-                y_offset = y_start  # Y remains constant for all blocks
+            for layer in range(2):  # Start from the bottom-most row)
+                for i in range(5):  # Decrease blocks per layer as we go up
+                    x_offset = x_start + i * block_length  # Position blocks in the X-direction
+                    y_offset = y_start  # Y remains constant for all blocks
 
-                # Add position and orientation for each block
-                positions.append((x_offset, y_offset, z_start, roll, pitch, yaw))
-            z_start += block_height
-        return positions
+                    # Add position and orientation for each block
+                    positions.append((x_offset, y_offset, z_start, roll, pitch, yaw))
+                z_start += block_height
+            
+            self.source_positions =  positions
+            
+            # build jenga tower once initialized 
+            self.build_jenga_tower()
+            self.start_flag = 1
+        else:
+            return
 
 
 
@@ -458,8 +424,8 @@ class open_manipulator_x_ikine(Node):
         Define positions for the destination blocks arranged in a pyramid shape.
         """
         x_base = 0.0  # Base X-coordinate of the tower
-        y_base = 0.10  # Base Y-coordinate of the tower
-        z_base = 0.295  # Base height of the tower (table or ground)
+        y_base = 0.1  # Base Y-coordinate of the tower
+        z_base = 0.32  # Base height of the tower (table or ground)
 
         block_length = 0.05  # Length of a block
         block_width = 0.05    # Width of a block

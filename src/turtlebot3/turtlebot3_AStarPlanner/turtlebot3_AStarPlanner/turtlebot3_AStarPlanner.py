@@ -27,7 +27,7 @@ class turtlebot3_AStarPlanner(Node):
 
         # Hardcoded goal position in world coordinates (example: x=1.0, y=1.0)
         self.start_point = [0.0, 0.0]
-        self.goal_world = [4.3,4.3]  # Goal in world coordinates
+        self.goal_world = [-0.5,4.5]  # Goal in world coordinates
         self.goal = None  # To store goal in grid coordinates
 
         # Subscribers

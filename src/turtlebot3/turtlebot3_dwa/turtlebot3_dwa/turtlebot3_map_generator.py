@@ -72,8 +72,8 @@ class turtlebot3_map_generator(Node):
         self.resolution = 0.05  # 5 cm per cell
         self.width = 300        # 110 cells wide
         self.height = 300         # 110 cells tall
-        self.origin_x = 0.0    # Origin x position in world frame
-        self.origin_y = 0.0    # Origin y position in world frame
+        self.origin_x = 1.0   # Origin x position in world frame
+        self.origin_y = 1.0    # Origin y position in world frame
         
         self.mapping_state_flag = True
         
@@ -200,8 +200,18 @@ class turtlebot3_map_generator(Node):
         # Initialize grid map as free space
         grid = np.zeros((self.width, self.height), dtype=int)  # 0 for free space
 
+        # Calculate the bounds for free space
+        free_space_start_x = 130
+        free_space_end_x = 230
+        free_space_start_y = 135
+        free_space_end_y = 230
+        if self.mapping_state_flag == False:
+            # Clear the inside of the boundary (mark as free space)
+            grid[0:300, 0:free_space_start_y] = 1
+
+
         # Define the inflation radius in meters
-        inflation_radius = 0.05  # Adjust this value to inflate obstacles
+        inflation_radius = 0.043  # Adjust this value to inflate obstacles
 
         # Map obstacle poses to grid
         for ob in self.map:
